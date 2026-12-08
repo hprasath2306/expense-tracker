@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Download, Upload, FileText, AlertTriangle, FileBarChart } from '../utils/icons';
+import { Download, Upload, FileText, AlertTriangle } from '../utils/icons';
 import {
   exportAllData, parseBackupFile, importReplace, importMerge,
 } from '../utils/storage';
-import { exportExpensesAsPDF } from '../utils/report';
+// import { exportExpensesAsPDF } from '../utils/report';
 
 type ImportMode = 'replace' | 'merge';
 type Status = { type: 'success' | 'error'; message: string } | null;
@@ -27,15 +27,6 @@ export default function SettingsPage() {
   function handleExport() {
     exportAllData();
     showStatus('success', 'Backup downloaded successfully!');
-  }
-
-  function handleExportPDF() {
-    if (expenses.length === 0) {
-      showStatus('error', 'No expenses to export.');
-      return;
-    }
-    exportExpensesAsPDF(expenses, categories);
-    showStatus('success', 'PDF report downloaded!');
   }
 
   function handleImportClick() {
@@ -136,6 +127,7 @@ export default function SettingsPage() {
         />
       </div>
 
+      {/* Reports section - coming soon
       <div className="settings-section">
         <h3 className="settings-section-title">Reports</h3>
         <p className="settings-section-desc">
@@ -161,6 +153,7 @@ export default function SettingsPage() {
           </button>
         </div>
       </div>
+      */}
 
       {confirmState && (
         <div className="modal-overlay" onClick={() => setConfirmState(null)}>
