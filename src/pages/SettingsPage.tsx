@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Download, Upload, FileText, AlertTriangle } from '../utils/icons';
+import { Download, Upload, FileText, AlertTriangle, FileBarChart } from '../utils/icons';
 import {
   exportAllData, parseBackupFile, importReplace, importMerge,
 } from '../utils/storage';
+import { exportExpensesAsPDF } from '../utils/report';
 
 type ImportMode = 'replace' | 'merge';
 type Status = { type: 'success' | 'error'; message: string } | null;
@@ -18,10 +19,23 @@ export default function SettingsPage() {
     categoryCount: number;
   } | null>(null);
 
+  function showStatus(type: 'success' | 'error', message: string) {
+    setStatus({ type, message });
+    setTimeout(() => setStatus(null), 3000);
+  }
+
   function handleExport() {
     exportAllData();
-    setStatus({ type: 'success', message: 'Backup downloaded successfully!' });
-    setTimeout(() => setStatus(null), 3000);
+    showStatus('success', 'Backup downloaded successfully!');
+  }
+
+  function handleExportPDF() {
+    if (expenses.length === 0) {
+      showStatus('error', 'No expenses to export.');
+      return;
+    }
+    exportExpensesAsPDF(expenses, categories);
+    showStatus('success', 'PDF report downloaded!');
   }
 
   function handleImportClick() {
@@ -42,7 +56,7 @@ export default function SettingsPage() {
       });
       setStatus(null);
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      showStatus('error', (err as Error).message);
     }
   }
 
@@ -61,14 +75,11 @@ export default function SettingsPage() {
         const merged = importMerge(data);
         reloadData(merged);
       }
-      setStatus({
-        type: 'success',
-        message: mode === 'replace'
-          ? `Restored ${data.expenses.length} expenses and ${data.categories.length} categories.`
-          : `Merged data successfully. New entries have been added.`,
-      });
+      showStatus('success', mode === 'replace'
+        ? `Restored ${data.expenses.length} expenses and ${data.categories.length} categories.`
+        : `Merged data successfully. New entries have been added.`);
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      showStatus('error', (err as Error).message);
     }
     setConfirmState(null);
   }
@@ -88,7 +99,7 @@ export default function SettingsPage() {
         <div className="settings-card">
           <div className="settings-card-left">
             <div className="settings-icon export-icon">
-              <Download size={20} />
+              <Upload size={20} />
             </div>
             <div>
               <p className="settings-card-title">Export Data</p>
@@ -105,7 +116,7 @@ export default function SettingsPage() {
         <div className="settings-card">
           <div className="settings-card-left">
             <div className="settings-icon import-icon">
-              <Upload size={20} />
+              <Download size={20} />
             </div>
             <div>
               <p className="settings-card-title">Import Data</p>
@@ -115,13 +126,39 @@ export default function SettingsPage() {
           <button className="btn-settings" onClick={handleImportClick}>
             Import
           </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleFileSelect}
-            hidden
-          />
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          onChange={handleFileSelect}
+          hidden
+        />
+      </div>
+
+      <div className="settings-section">
+        <h3 className="settings-section-title">Reports</h3>
+        <p className="settings-section-desc">
+          Download a PDF summary of all your expenses with category breakdown.
+        </p>
+
+        <div className="settings-card">
+          <div className="settings-card-left">
+            <div className="settings-icon report-icon">
+              <FileBarChart size={20} />
+            </div>
+            <div>
+              <p className="settings-card-title">Export as PDF</p>
+              <p className="settings-card-desc">Summary report with category breakdown</p>
+            </div>
+          </div>
+          <button
+            className="btn-settings"
+            onClick={handleExportPDF}
+            disabled={expenses.length === 0}
+          >
+            Download
+          </button>
         </div>
       </div>
 

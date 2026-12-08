@@ -59,6 +59,7 @@ export default function HomePage({ onEdit }: Props) {
   }, [expenses]);
 
   const ranges: { key: TimeRange; label: string }[] = [
+    { key: 'day', label: 'Daily' },
     { key: 'week', label: 'Week' },
     { key: 'month', label: 'Month' },
     { key: 'year', label: 'Year' },
@@ -121,7 +122,7 @@ export default function HomePage({ onEdit }: Props) {
       {grouped.length === 0 ? (
         <EmptyState
           title="No expenses yet"
-          message="Tap the + button to add your first expense"
+          message="Add your daily expenses using the + button below"
         />
       ) : (
         <div className="expense-list">

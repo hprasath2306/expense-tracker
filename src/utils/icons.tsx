@@ -5,7 +5,7 @@ import {
   ChevronLeft, ChevronRight, X, Check, Trash2, Edit2,
   PieChart, BarChart3, ArrowUpRight, ArrowDownRight,
   Search, Filter, Tag, CircleDollarSign, Flame, Target,
-  Settings, Download, Upload, AlertTriangle, FileText,
+  Settings, Download, Upload, AlertTriangle, FileText, FileBarChart,
   type LucideProps,
 } from 'lucide-react';
 import React from 'react';
@@ -17,7 +17,7 @@ const iconMap: Record<string, React.FC<LucideProps>> = {
   ChevronLeft, ChevronRight, X, Check, Trash2, Edit2,
   PieChart, BarChart3, ArrowUpRight, ArrowDownRight,
   Search, Filter, Tag, CircleDollarSign, Flame, Target,
-  Settings, Download, Upload, AlertTriangle, FileText,
+  Settings, Download, Upload, AlertTriangle, FileText, FileBarChart,
 };
 
 interface DynamicIconProps extends LucideProps {
@@ -37,5 +37,5 @@ export {
   ChevronLeft, ChevronRight, X, Check, Trash2, Edit2,
   PieChart, BarChart3, ArrowUpRight, ArrowDownRight,
   Search, Filter, Tag, CircleDollarSign, Flame, Target,
-  Settings, Download, Upload, AlertTriangle, FileText,
+  Settings, Download, Upload, AlertTriangle, FileText, FileBarChart,
 };

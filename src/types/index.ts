@@ -20,7 +20,7 @@ export interface MonthlyBudget {
   amount: number;
 }
 
-export type TimeRange = 'week' | 'month' | 'year' | 'all';
+export type TimeRange = 'day' | 'week' | 'month' | 'year' | 'all';
 
 export interface DailyTotal {
   date: string;

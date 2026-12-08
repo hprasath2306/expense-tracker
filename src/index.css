@@ -895,6 +895,11 @@ input, button, textarea, select {
   color: var(--success);
 }
 
+.report-icon {
+  background: #FEF3C7;
+  color: #D97706;
+}
+
 .settings-card-title {
   font-size: 14px;
   font-weight: 500;
@@ -922,6 +927,11 @@ input, button, textarea, select {
 
 .btn-settings:active {
   background: var(--surface-hover);
+}
+
+.btn-settings:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 /* ===== IMPORT CONFIRM MODAL ===== */

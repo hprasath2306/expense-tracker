@@ -1,4 +1,5 @@
 import {
+  startOfDay, endOfDay,
   startOfWeek, endOfWeek, startOfMonth, endOfMonth,
   startOfYear, endOfYear, eachDayOfInterval, eachMonthOfInterval,
   format, parseISO, isWithinInterval, subMonths,
@@ -10,6 +11,10 @@ export function filterByRange(expenses: Expense[], range: TimeRange, refDate = n
 
   let start: Date, end: Date;
   switch (range) {
+    case 'day':
+      start = startOfDay(refDate);
+      end = endOfDay(refDate);
+      break;
     case 'week':
       start = startOfWeek(refDate, { weekStartsOn: 1 });
       end = endOfWeek(refDate, { weekStartsOn: 1 });
@@ -45,6 +50,10 @@ export function dailyTotals(expenses: Expense[], range: TimeRange, refDate = new
 
   let start: Date, end: Date;
   switch (range) {
+    case 'day':
+      start = startOfDay(refDate);
+      end = endOfDay(refDate);
+      break;
     case 'week':
       start = startOfWeek(refDate, { weekStartsOn: 1 });
       end = endOfWeek(refDate, { weekStartsOn: 1 });
