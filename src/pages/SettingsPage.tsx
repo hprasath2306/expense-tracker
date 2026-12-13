@@ -162,36 +162,57 @@ function Protection() {
 }
 function Storage() {
   const { session } = useApp();
-  const [status, set] = useState('Checking storage...');
+  const [status, setStatus] = useState<'checking' | 'enabled' | 'available' | 'declined' | 'unknown'>(
+    'checking',
+  );
+  const [usage, setUsage] = useState<number>();
   useEffect(() => {
-    Promise.all([navigator.storage?.persisted?.(), navigator.storage?.estimate?.()])
-      .then(([persistent, estimate]) =>
-        set(
-          (persistent ? 'Persistent storage' : 'Browser-managed storage') +
-            (estimate?.usage
-              ? ' · About ' + Math.ceil(estimate.usage / 1024) + ' KB for this site'
-              : ''),
-        ),
-      )
-      .catch(() => set('Storage details unavailable'));
+    async function checkProtection() {
+      try {
+        const enabled = await navigator.storage?.persisted?.();
+        setStatus(enabled ? 'enabled' : 'available');
+      } catch {
+        setStatus('unknown');
+      }
+    }
+    void checkProtection();
+    navigator.storage
+      ?.estimate?.()
+      .then(({ usage }) => setUsage(usage))
+      .catch(() => {});
   }, []);
   return (
     <>
       <Counts data={session.data} />
-      <p>{status}</p>
-      <p>Clearing site data can remove your records. Export a backup before changing devices.</p>
-      {navigator.storage?.persist && (
-        <Task
-          label="Request persistent storage"
-          run={async () =>
-            set(
-              (await navigator.storage.persist())
-                ? 'Persistent storage granted.'
-                : 'Browser kept standard storage. Keep a backup.',
-            )
-          }
-        />
+      {usage !== undefined && <p>About {Math.ceil(usage / 1024)} KB for this site</p>}
+      {status === 'checking' ? (
+        <p>Checking local data protection...</p>
+      ) : status === 'enabled' ? (
+        <p role="status">
+          <ShieldCheck size={18} aria-hidden="true" /> Local data protection enabled
+        </p>
+      ) : navigator.storage?.persist ? (
+        <>
+          <h2>Protect local data</h2>
+          <p>
+            Help prevent your browser from automatically removing your expense records when device
+            storage runs low.
+          </p>
+          {status === 'declined' && (
+            <p role="alert">Your browser did not enable protection. Keep a backup of your records.</p>
+          )}
+          {status === 'unknown' && <p>We could not check whether protection is enabled.</p>}
+          <Task
+            label="Enable protection"
+            run={async () => {
+              setStatus((await navigator.storage.persist()) ? 'enabled' : 'declined');
+            }}
+          />
+        </>
+      ) : (
+        <p>This browser does not offer local data protection.</p>
       )}
+      <p>Clearing site data can remove your records. Export a backup before changing devices.</p>
     </>
   );
 }

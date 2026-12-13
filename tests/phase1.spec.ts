@@ -90,13 +90,11 @@ test('encrypted ledger and portable backup, unlock and reset', async ({ page: p,
   const other = await browser.newPage();
   await other.goto('http://127.0.0.1:4329/');
   await click(other, 'Restore from backup');
-  await other
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'backup.spendwise',
-      mimeType: 'application/octet-stream',
-      buffer: await readFile(path),
-    });
+  await other.locator('input[type=file]').setInputFiles({
+    name: 'backup.spendwise',
+    mimeType: 'application/octet-stream',
+    buffer: await readFile(path),
+  });
   await click(other, 'Review backup');
   await other.getByLabel('Backup password').fill('wrong');
   await click(other, 'Unlock backup');
@@ -152,13 +150,11 @@ test('large legacy ledger, invalid import and merge', async ({ page: p }) => {
     ...JSON.parse(before).plain,
   };
   const upload = async (data: unknown) => {
-    await p
-      .locator('input[type=file]')
-      .setInputFiles({
-        name: 'old.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(data)),
-      });
+    await p.locator('input[type=file]').setInputFiles({
+      name: 'old.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    });
     await click(p, 'Review backup');
   };
   await upload({ ...b, expenses: [{}] });
@@ -232,4 +228,25 @@ test('reminder snoozes and respects Never', async ({ page: p }) => {
   await p.goto('/');
   await expect(p.locator('.fab')).toBeVisible();
   await expect(p.locator('.remind')).toHaveCount(0);
+});
+
+test('local protection handles refusal, approval and reopening settings', async ({ page: p }) => {
+  await start(p);
+  await p.evaluate(() => {
+    let requests = 0;
+    navigator.storage.persisted = async () => requests >= 2;
+    navigator.storage.persist = async () => ++requests >= 2;
+  });
+  await setting(p, 'storage');
+  await expect(p.getByText('Protect local data')).toBeVisible();
+  await click(p, 'Enable protection');
+  await expect(p.getByRole('alert')).toContainText('did not enable protection');
+  await click(p, 'Enable protection');
+  const enabled = p.getByText('Local data protection enabled');
+  await expect(enabled).toBeVisible();
+  await expect(p.getByText('Enable protection')).toHaveCount(0);
+  await click(p, 'Back');
+  await p.locator('[href="/settings/storage"]').click();
+  await expect(enabled).toBeVisible();
+  await expect(p.getByText('Enable protection')).toHaveCount(0);
 });
