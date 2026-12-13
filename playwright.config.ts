@@ -10,7 +10,8 @@ export default defineConfig({
   },
   use: {
     baseURL: 'http://127.0.0.1:4329',
-    channel: process.env.PW_CHANNEL,
+    browserName: process.env.PW_WEBKIT ? 'webkit' : 'chromium',
+    channel: process.env.PW_WEBKIT ? undefined : process.env.PW_CHANNEL,
     viewport: { width: 375, height: 740 },
     isMobile: true,
     hasTouch: true,

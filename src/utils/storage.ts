@@ -22,7 +22,13 @@ function amount(n: number) {
   );
 }
 function date(x: string) {
-  return typeof x === 'string' && /^\d{4}-\d{2}-\d{2}(T.*)?$/.test(x) && isValid(parseISO(x));
+  if (typeof x !== 'string') return false;
+  // Fast path for calendar dates and UTC timestamps written by SpendWise.
+  if (/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}\.\d{3}Z)?$/.test(x)) {
+    const stamp = Date.parse(x);
+    if (Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0, x.length) === x) return true;
+  }
+  return /^\d{4}-\d{2}-\d{2}(T.*)?$/.test(x) && isValid(parseISO(x));
 }
 export function validate(l: Ledger): Ledger {
   check(l && Array.isArray(l.expenses) && Array.isArray(l.categories) && Array.isArray(l.budgets));

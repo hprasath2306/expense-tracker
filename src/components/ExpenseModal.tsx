@@ -1,95 +1,207 @@
-import { useDiscard } from '../hooks/useDiscard';
-import { useState } from 'react';
-import { format } from 'date-fns';
+import { useRef, useState } from 'react';
+import { X, Copy, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useDiscard } from '../hooks/useDiscard';
+import { DynamicIcon } from '../utils/icons';
+import { dayLabel, money, paisa, period, shift, stats } from '../utils/period';
 import type { Expense } from '../types';
-import { DynamicIcon, X } from '../utils/icons';
-import { CURRENCY_SYMBOL } from '../utils/constants';
 
-interface Props {
+export default function ExpenseModal({
+  editExpense: e,
+  date: initial,
+  onClose: close,
+}: {
+  editExpense?: Expense;
+  date: string;
   onClose: () => void;
-  editExpense?: Expense | null;
-}
-
-export default function ExpenseModal({ onClose: close, editExpense }: Props) {
-  const { categories, addExpense, updateExpense } = useApp();
-  const [amount, setAmount] = useState(editExpense ? String(editExpense.amount) : '');
-  const [description, setDescription] = useState(editExpense?.description ?? '');
-  const [categoryId, setCategoryId] = useState(editExpense?.categoryId ?? categories[0]?.id ?? '');
-  const [date, setDate] = useState(editExpense?.date ?? format(new Date(), 'yyyy-MM-dd'));
-  const { onClose, done } = useDiscard(close, [amount, description, categoryId, date]);
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const num = parseFloat(amount);
-    if (!num || num <= 0 || !categoryId) return;
-
-    if (editExpense) {
-      if (!(await updateExpense({ ...editExpense, amount: num, description, categoryId, date }))) return;
-    } else {
-      if (!(await addExpense({ amount: num, description, categoryId, date }))) return;
+}) {
+  const { categories, expenses, today, hidden, addExpense, updateExpense, deleteExpense } = useApp();
+  const [action, view] = useState(e ? 'details' : 'add');
+  const [usage] = useState(() => stats(expenses, (x) => x.categoryId));
+  const visible = categories
+    .filter((c) => !c.hidden || c.id === e?.categoryId)
+    .sort((a, b) => (usage.get(b.id)?.count ?? 0) - (usage.get(a.id)?.count ?? 0));
+  const [amount, setAmount] = useState(e ? String(e.amount) : '');
+  const [description, describe] = useState(e?.description ?? '');
+  const [categoryId, choose] = useState(e?.categoryId ?? visible[0]?.id ?? '');
+  const [date, when] = useState(initial);
+  const [all, expand] = useState(false);
+  const [busy, wait] = useState(false);
+  const [message, notify] = useState('');
+  const amountInput = useRef<HTMLInputElement>(null);
+  const category = categories.find((c) => c.id === categoryId);
+  const { onClose, done, reset } = useDiscard(close, [amount, description, categoryId, date]);
+  const yesterday = shift(period('day', today), -1).from;
+  async function save(another: boolean) {
+    if (busy || !categoryId || !date || +amount <= 0) return;
+    wait(true);
+    try {
+      const fields = { amount: Number(amount), description: description.trim(), categoryId, date };
+      const ok =
+        e && action === 'edit' ? await updateExpense({ ...e, ...fields }) : await addExpense(fields);
+      if (!ok) return;
+      if (!another) {
+        done();
+        return;
+      }
+      reset(['', '', categoryId, date]);
+      setAmount('');
+      describe('');
+      notify('Expense saved. Ready for another.');
+      view('add');
+      amountInput.current?.focus();
+    } finally {
+      wait(false);
     }
-    done();
   }
-
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-overlay" onClick={() => !busy && onClose()}>
+      <div
+        className="modal studio"
+        role="dialog"
+        aria-label="Expense"
+        onClick={(ev) => ev.stopPropagation()}
+      >
         <div className="modal-header">
-          <h2>{editExpense ? 'Edit Expense' : 'Add Expense'}</h2>
-          <button className="icon-btn" onClick={onClose}>
-            <X size={20} />
+          <h2>
+            {
+              {
+                details: 'Expense details',
+                edit: 'Edit expense',
+                add: 'Add expense',
+                repeat: 'Repeat expense',
+              }[action]
+            }
+          </h2>
+          <button aria-label="Close" disabled={busy} onClick={onClose}>
+            <X />
           </button>
         </div>
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label>Amount ({CURRENCY_SYMBOL})</label>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min="0.01"
-              placeholder="0.00"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              autoFocus
-              required
-            />
+        {action === 'details' && e ? (
+          <div className="details stack">
+            <strong>{money(paisa(e.amount), hidden)}</strong>
+            <h2>{e.description || category?.name}</h2>
+            <p>
+              {category?.name} · {dayLabel(date)}
+            </p>
+            <button className="btn-primary" onClick={() => view('edit')}>
+              Edit expense
+            </button>
+            <button
+              className="more"
+              onClick={() => {
+                view('repeat');
+                when(today);
+              }}
+            >
+              <Copy size={18} /> Repeat expense
+            </button>
+            <button
+              className="text-action remove"
+              disabled={busy}
+              onClick={async () => {
+                wait(true);
+                if (await deleteExpense(e.id)) done();
+                else wait(false);
+              }}
+            >
+              <Trash2 size={18} /> Delete expense
+            </button>
           </div>
-          <div className="form-group">
-            <label>Description</label>
-            <input
-              type="text"
-              placeholder="What did you spend on?"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-          <div className="form-group">
-            <label>Date</label>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-          </div>
-          <div className="form-group">
-            <label>Category</label>
-            <div className="category-grid">
-              {categories.map((cat) => (
-                <button
-                  type="button"
-                  key={cat.id}
-                  className={`category-chip ${categoryId === cat.id ? 'selected' : ''}`}
-                  style={{ '--cat-color': cat.color } as React.CSSProperties}
-                  onClick={() => setCategoryId(cat.id)}
-                >
-                  <DynamicIcon name={cat.icon} size={16} />
-                  <span>{cat.name}</span>
-                </button>
-              ))}
+        ) : (
+          <form
+            className="entry panel stack"
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              void save((ev.nativeEvent as SubmitEvent).submitter?.id === 'another');
+            }}
+          >
+            <label className="entry-amount">
+              ₹
+              <input
+                aria-label="Amount"
+                type="number"
+                ref={amountInput}
+                inputMode="decimal"
+                placeholder="0.00"
+                min=".01"
+                step=".01"
+                required
+                value={amount}
+                autoFocus
+                onChange={(ev) => {
+                  setAmount(ev.target.value);
+                  notify('');
+                }}
+              />
+            </label>
+            {message && <p role="status">{message}</p>}
+            <label>
+              Description (optional)
+              <input
+                type="text"
+                placeholder="What did you spend on?"
+                value={description}
+                onChange={(ev) => describe(ev.target.value)}
+              />
+            </label>
+            <div>
+              <div className="row-title">
+                <b>{all || !usage.size ? 'Category' : 'Frequently used'}</b>
+                {visible.length > 4 && (
+                  <button type="button" className="text-action" onClick={() => expand(!all)}>
+                    {all ? 'Show fewer' : 'All categories'}
+                  </button>
+                )}
+              </div>
+              <div className="chips">
+                {visible
+                  .filter((c, i) => all || i < 4 || c.id === categoryId)
+                  .map((c) => (
+                    <button
+                      type="button"
+                      key={c.id}
+                      aria-pressed={categoryId === c.id}
+                      onClick={() => choose(c.id)}
+                    >
+                      <DynamicIcon name={c.icon} size={17} />
+                      {c.name}
+                    </button>
+                  ))}
+              </div>
+              {!visible.length && <p>Show or add a category on the Categories page first.</p>}
             </div>
-          </div>
-          {!categories.length && <p>Create a category before adding expenses.</p>}
-          <button disabled={!categories.length} type="submit" className="btn-primary">
-            {editExpense ? 'Update' : 'Add Expense'}
-          </button>
-        </form>
+            <div>
+              <div className="row-title">
+                <b>Expense date</b>
+              </div>
+              <div className="date-picks">
+                <button type="button" aria-pressed={date === today} onClick={() => when(today)}>
+                  Today
+                </button>
+                <button type="button" aria-pressed={date === yesterday} onClick={() => when(yesterday)}>
+                  Yesterday
+                </button>
+                <input
+                  type="date"
+                  aria-label="Expense date"
+                  required
+                  max="9999-12-31"
+                  value={date}
+                  onChange={(ev) => when(ev.target.value)}
+                />
+              </div>
+            </div>
+            <button className="btn-primary" disabled={busy || !categoryId}>
+              {busy ? 'Saving…' : 'Save expense'}
+            </button>
+            {action !== 'edit' && (
+              <button id="another" className="text-action" disabled={busy || !categoryId}>
+                Save and add another
+              </button>
+            )}
+          </form>
+        )}
       </div>
     </div>
   );

@@ -56,7 +56,8 @@ test('offline add, local assets, category and modal Back', async ({ page: p, con
   await p.goBack();
   await expect(p.locator('.summary-card')).toBeVisible();
   await click(p, 'Analytics');
-  await expect(p.locator('canvas')).toHaveCount(3);
+  await expect(p.locator('.plot')).toBeVisible();
+  await expect(p.locator('.breakdown .record')).toHaveCount(1);
   expect([...hosts]).toEqual(['127.0.0.1']);
 });
 test('encrypted ledger and portable backup, unlock and reset', async ({ page: p, browser }) => {
@@ -233,6 +234,7 @@ test('reminder snoozes and respects Never', async ({ page: p }) => {
 test('local protection handles refusal, approval and reopening settings', async ({ page: p }) => {
   await start(p);
   await p.evaluate(() => {
+    Object.defineProperty(navigator, 'storage', { value: {}, configurable: true });
     let requests = 0;
     navigator.storage.persisted = async () => requests >= 2;
     navigator.storage.persist = async () => ++requests >= 2;

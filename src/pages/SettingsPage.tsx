@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ShieldCheck,
+  Palette,
   LockKeyhole,
   KeyRound,
   LockOpen,
@@ -22,6 +23,7 @@ import { Backup, Restore, Counts } from './Backup';
 
 const modes = { off: 'Off', pin: '6-digit PIN', encrypted: 'App password' };
 const titles = {
+  appearance: 'Appearance',
   protection: 'App lock',
   privacy: 'How your data is kept',
   backup: 'Save a backup',
@@ -262,9 +264,6 @@ function Storage() {
         <>
           <h2>Protect local data</h2>
           <p>Ask your browser to keep your expenses when this device runs low on space.</p>
-          {status === 'declined' && (
-            <p role="alert">Your browser did not enable protection. Keep a backup of your records.</p>
-          )}
           {status === 'unknown' && <p>We could not check whether protection is enabled.</p>}
           <Task
             label="Enable protection"
@@ -272,6 +271,9 @@ function Storage() {
               setStatus((await navigator.storage.persist()) ? 'enabled' : 'declined');
             }}
           />
+          {status === 'declined' && (
+            <p role="alert">Your browser did not enable protection. Keep a backup of your records.</p>
+          )}
         </>
       ) : (
         <p>This browser does not offer local data protection.</p>
@@ -375,6 +377,7 @@ export default function SettingsPage() {
               icon={LockKeyhole}
               detail={mode === 'off' ? 'Off. Choose a PIN or password.' : modes[mode] + ' is on'}
             />
+            <Row to="appearance" icon={Palette} detail="Theme, text size and amounts" />
           </div>
           <section>
             <h2>Backups</h2>
@@ -400,11 +403,49 @@ export default function SettingsPage() {
               <ShieldCheck size={17} />
               How SpendWise handles your data
             </Link>
-            <small>SpendWise v1.0.0</small>
+            <small>SpendWise v1.1.0</small>
           </footer>
         </>
       )}
       {tab === 'protection' && <Protection />}
+      {tab === 'appearance' && (
+        <>
+          <label>
+            App theme
+            <select
+              value={prefs.theme ?? 'system'}
+              onChange={(e) => preferences({ theme: e.target.value as typeof prefs.theme })}
+            >
+              <option value="system">Same as phone</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </label>
+          <label>
+            Text size
+            <select
+              value={prefs.size ?? 'normal'}
+              onChange={(e) => preferences({ size: e.target.value as typeof prefs.size })}
+            >
+              <option value="normal">Normal</option>
+              <option value="large">Large</option>
+              <option value="extra">Extra large</option>
+            </select>
+          </label>
+          <label className="switch-line">
+            <input
+              type="checkbox"
+              checked={!!prefs.maskOnOpen}
+              onChange={(e) => preferences({ maskOnOpen: e.target.checked })}
+            />
+            Always hide amounts when opening SpendWise
+          </label>
+          <p>
+            Use the eye button to show or hide amounts. Amounts are visible when editing or repeating an
+            expense.
+          </p>
+        </>
+      )}
       {tab === 'privacy' && <Privacy />}
       {tab === 'storage' && <Storage />}
       {tab === 'backup' && <Backup />}

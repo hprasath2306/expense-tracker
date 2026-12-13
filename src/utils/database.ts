@@ -11,6 +11,10 @@ export interface Prefs {
   last: number;
   snooze: number;
   hide: boolean;
+  theme?: 'system' | 'light' | 'dark';
+  size?: 'normal' | 'large' | 'extra';
+  mask?: boolean;
+  maskOnOpen?: boolean;
 }
 export interface Entry {
   rev: string;
@@ -120,6 +124,7 @@ export async function prepare(
 ): Promise<Session> {
   const mode = change?.mode ?? s.entry.mode;
   const entry: Entry = { rev: random(), prefs, mode };
+  if (!change && data === s.data) return { ...s, entry: { ...s.entry, rev: entry.rev, prefs } };
   validate(data);
   if (mode !== 'encrypted') entry.plain = data;
   if (mode === 'off') return { entry, data };

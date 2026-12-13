@@ -4,6 +4,7 @@ export interface Category {
   icon: string;
   color: string;
   isDefault: boolean;
+  hidden?:boolean;
 }
 
 export interface Expense {

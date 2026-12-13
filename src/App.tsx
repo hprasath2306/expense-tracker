@@ -1,5 +1,5 @@
-import { lazy, Suspense, useState, useEffect, useRef } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { useLayoutEffect, useState, useEffect, useRef } from 'react';
+import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { v4 } from 'uuid';
 import { AppContext, type Actions } from './context/AppContext';
 import type { Expense } from './types';
@@ -8,19 +8,11 @@ import ExpenseModal from './components/ExpenseModal';
 import HomePage from './pages/HomePage';
 import CategoriesPage from './pages/CategoriesPage';
 import SettingsPage from './pages/SettingsPage';
-import {
-  commit,
-  load,
-  prepare,
-  reset,
-  unlock,
-  latest,
-  type Session,
-  type Entry,
-} from './utils/database';
+import { commit, load, prepare, reset, latest, type Session, type Entry } from './utils/database';
 import { Gate } from './pages/Gate';
 
-const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
+import AnalyticsPage from './pages/AnalyticsPage';
+import { iso, period, type Period } from './utils/period';
 const updates = typeof BroadcastChannel === 'function' ? new BroadcastChannel('spendwise') : null;
 let startup: ReturnType<typeof load> | undefined;
 function lock() {
@@ -36,11 +28,16 @@ export default function App() {
     startup
       .then(async (entry) => {
         startup = undefined;
-        if (entry?.mode === 'off') set(await unlock(entry, ''));
+        if (entry?.mode === 'off') set({ entry, data: entry.plain! });
         else show({ entry });
       })
       .catch((e) => show({ error: e.message || 'Storage unavailable' }));
   }, []);
+  const appearance = session?.entry.prefs ?? gate?.entry?.prefs;
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = appearance?.theme ?? 'system';
+    document.documentElement.dataset.size = appearance?.size ?? 'normal';
+  }, [appearance]);
   if (!session)
     return gate ? (
       <Gate
@@ -52,7 +49,10 @@ export default function App() {
         changed={() => updates?.postMessage('reset')}
       />
     ) : (
-      <div className="center">Opening SpendWise...</div>
+      <div className="splash">
+        <img src="/favicon.svg" alt="" />
+        SpendWise
+      </div>
     );
   return (
     <BrowserRouter>
@@ -62,25 +62,60 @@ export default function App() {
 }
 
 function Workspace({ session, set }: { session: Session; set: (s: Session) => void }) {
-  const [modal, edit] = useState<Expense | null>();
+  const location = useLocation(),
+    navigate = useNavigate();
+  const [modal, edit] = useState<{ expense?: Expense; date: string }>();
+  const [today, day] = useState(() => iso(new Date()));
+  const [selected, selectPeriod] = useState<Period>();
+  const span = selected ?? period('month', today);
+  const [analyticsPeriod, setAnalyticsPeriod] = useState<Period>();
+  const [categoryPeriod, setCategoryPeriod] = useState<Period>();
+  const [focus, setFocus] = useState<{ p: Period; cat?: string }>();
+  const [removed, undo] = useState<{ expense: Expense; index: number }>();
+  const [hidden, mask] = useState(!!(session.entry.prefs.maskOnOpen || session.entry.prefs.mask));
+  useEffect(() => {
+    if (!removed) return;
+    const t = setTimeout(() => undo(undefined), 9000);
+    return () => clearTimeout(t);
+  }, [removed]);
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+  useEffect(() => {
+    function refresh() {
+      day(iso(new Date()));
+    }
+    const t = setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+
   const [error, report] = useState('');
   const writing = useRef(false);
   const { entry, data } = session;
   const { prefs, mode } = entry;
-  useEffect(() => {
+  const hiddenAt = useRef<number | null>(null);
+  useLayoutEffect(() => {
     let timer: number | undefined;
-    let hiddenAt = 0;
     function conceal() {
-      if (mode === 'off' || hiddenAt) return;
-      hiddenAt = Date.now();
+      if (mode === 'off') return;
+      hiddenAt.current ??= Date.now();
+      clearTimeout(timer);
       if (prefs.hide) document.documentElement.classList.add('covered');
-      timer = window.setTimeout(lock, prefs.timeout * 1000);
+      timer = window.setTimeout(
+        lock,
+        Math.max(0, prefs.timeout * 1000 - (Date.now() - hiddenAt.current)),
+      );
     }
     async function reveal() {
       if (document.hidden) return;
       clearTimeout(timer);
-      if (hiddenAt && Date.now() - hiddenAt >= prefs.timeout * 1000) return lock();
-      hiddenAt = 0;
+      if (hiddenAt.current !== null && Date.now() - hiddenAt.current >= prefs.timeout * 1000)
+        return lock();
+      hiddenAt.current = null;
       try {
         const stored = writing.current ? entry : await latest();
         if (stored?.rev !== entry.rev) {
@@ -101,7 +136,7 @@ function Workspace({ session, set }: { session: Session; set: (s: Session) => vo
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pageshow', reveal);
     window.addEventListener('pagehide', conceal);
-    if (document.hidden) conceal();
+    if (document.hidden || hiddenAt.current !== null) conceal();
     return () => {
       clearTimeout(timer);
       updates?.removeEventListener('message', sync);
@@ -111,11 +146,15 @@ function Workspace({ session, set }: { session: Session; set: (s: Session) => vo
     };
   }, [entry, mode, prefs]);
   const save: Actions['save'] = async (next, p = prefs, change) => {
-    if (writing.current) return false;
+    if (writing.current) {
+      report('Still saving your last change. Please try again.');
+      return false;
+    }
     writing.current = true;
     try {
       const result = await prepare(session, next, p, change);
       await commit(entry, result.entry);
+      if (next !== data) undo(undefined);
       set(result);
       report('');
       if (change) updates?.postMessage('protection');
@@ -132,6 +171,25 @@ function Workspace({ session, set }: { session: Session; set: (s: Session) => vo
   const actions: Actions = {
     ...data,
     session,
+    today,
+    span,
+    selectPeriod,
+    hidden,
+    focus,
+    analyticsPeriod: analyticsPeriod ?? period('month', today),
+    setAnalyticsPeriod,
+    categoryPeriod: categoryPeriod ?? period('month', today),
+    setCategoryPeriod,
+    toggleAmounts: () => {
+      mask(!hidden);
+      void save(data, { ...prefs, mask: !hidden });
+    },
+    inspect: (expense) => edit({ expense, date: expense.date }),
+    create: (date = today) => edit({ date }),
+    drill: (p, cat) => {
+      setFocus({ p, cat });
+      navigate('/expenses');
+    },
     save,
     lock: () => {
       updates?.postMessage('lock');
@@ -140,7 +198,7 @@ function Workspace({ session, set }: { session: Session; set: (s: Session) => vo
     erase: async () => {
       await reset(entry);
       updates?.postMessage('reset');
-      location.replace('/');
+      window.location.replace('/');
     },
     preferences: (patch) => save(data, { ...prefs, ...patch }),
     addExpense: (e) =>
@@ -149,7 +207,12 @@ function Workspace({ session, set }: { session: Session; set: (s: Session) => vo
         expenses: [{ ...e, id: v4(), createdAt: new Date().toISOString() }, ...data.expenses],
       }),
     updateExpense: (e) => save({ ...data, expenses: data.expenses.map((x) => (x.id === e.id ? e : x)) }),
-    deleteExpense: (id) => save({ ...data, expenses: data.expenses.filter((x) => x.id !== id) }),
+    deleteExpense: async (id) => {
+      const ok = await save({ ...data, expenses: data.expenses.filter((e) => e.id !== id) });
+      const index = data.expenses.findIndex((e) => e.id === id);
+      if (ok && index >= 0) undo({ expense: data.expenses[index], index });
+      return ok;
+    },
     addCategory: (c) =>
       save({ ...data, categories: [...data.categories, { ...c, id: v4(), isDefault: false }] }),
     updateCategory: (c) =>
@@ -161,21 +224,50 @@ function Workspace({ session, set }: { session: Session; set: (s: Session) => vo
       <div className="app-shell">
         <main className="main-content">
           <Routes>
-            <Route path="/" element={<HomePage onEdit={edit} />} />
-            <Route
-              path="/analytics"
-              element={
-                <Suspense fallback={<p>Loading charts...</p>}>
-                  <AnalyticsPage />
-                </Suspense>
-              }
-            />
+            <Route path="/" element={<HomePage />} />
+            <Route path="/expenses" element={<HomePage detail />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/categories" element={<CategoriesPage />} />
             <Route path="/settings/*" element={<SettingsPage />} />
           </Routes>
         </main>
-        <BottomNav onAddClick={() => edit(null)} />
-        {modal !== undefined && <ExpenseModal onClose={() => edit(undefined)} editExpense={modal} />}
+        <BottomNav
+          onAddClick={() => {
+            const target =
+              location.pathname === '/expenses'
+                ? focus?.p
+                : location.pathname === '/'
+                  ? span
+                  : location.pathname === '/analytics'
+                    ? actions.analyticsPeriod
+                    : location.pathname === '/categories'
+                      ? actions.categoryPeriod
+                      : undefined;
+            actions.create(target?.kind === 'day' ? target.from : today);
+          }}
+        />
+        {modal && (
+          <ExpenseModal onClose={() => edit(undefined)} editExpense={modal.expense} date={modal.date} />
+        )}
+        {removed && !error && (
+          <div className="undo" role="status">
+            Expense deleted
+            <button
+              onClick={() =>
+                save({
+                  ...data,
+                  expenses: [
+                    ...data.expenses.slice(0, removed.index),
+                    removed.expense,
+                    ...data.expenses.slice(removed.index),
+                  ],
+                })
+              }
+            >
+              Undo
+            </button>
+          </div>
+        )}
         {error && (
           <button className="toast error" role="alert" onClick={() => report('')}>
             {error} · Dismiss

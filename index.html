@@ -11,9 +11,34 @@
     <link rel="apple-touch-icon" href="/icon-192.svg" />
     <link rel="manifest" href="/manifest.json" />
     <title>SpendWise - Expense Tracker</title>
+    <style>
+      .splash {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 12px;
+        height: 100dvh;
+        color: #5144bd;
+        font: 700 24px system-ui;
+      }
+      .splash img {
+        width: 54px;
+        height: 54px;
+      }
+      @media (prefers-color-scheme: dark) {
+        html {
+          background: #171820;
+        }
+        .splash {
+          color: #cbc6ff;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="splash"><img src="/favicon.svg" alt="" />SpendWise</div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

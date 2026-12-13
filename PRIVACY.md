@@ -1,4 +1,4 @@
-# SpendWise 1.0 privacy and recovery
+# SpendWise 1.1 privacy and recovery
 
 ## Before updating
 
@@ -26,6 +26,14 @@ Create an encrypted backup in Settings. Store the file separately from the devic
 
 Choose Restore from backup on a new device. Unlock the file with its backup password and choose a new local password. Restoring within an existing session preserves that session's protection settings. Merge keeps local records when IDs or budget months match. Replace discards the current ledger after confirmation. If locked out, use the forgotten PIN or password flow to replace local data from a backup or reset it. Neither option unlocks the original records.
 
+## Appearance and privacy
+
+The eye button masks amounts on Home, Analytics, Categories and expense details. Amounts are visible while editing or repeating an entry. Hiding amounts does not change the exported file or encrypt records. Choose Settings > Appearance to start with amounts hidden. Theme, text size and the amount display options are device preferences.
+
+Version 1.1 keeps the version 1 database, keys and backup format. There is no conversion of balances or dates on upgrade. Display totals use integer paise. Category visibility is optional and saved with categories.
+
 ## Verification
 
 Install the locked dependencies with pnpm install --frozen-lockfile. Run pnpm lint and pnpm build. Install the Playwright Chromium browser with pnpm exec playwright install chromium or set PW_CHANNEL to msedge with Edge installed. Run pnpm test against the production build. Use synthetic records. Before release, check installed iOS and Android apps for file saving, background locking, offline launch, screen previews and navigation with the keyboard open.
+
+To test an upgrade, build the new version and run `node tests/upgrade.mjs path/to/previous/dist` with a copy of the previous production build. The test uses isolated browser profiles for all three protection choices. To run WebKit tests, install Playwright WebKit and run the test command with PW_WEBKIT=1.

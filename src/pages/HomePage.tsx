@@ -1,186 +1,381 @@
-import { Link } from 'react-router-dom';
-import { useState, useMemo } from 'react';
-import { format, parseISO, isToday, isYesterday, isThisWeek } from 'date-fns';
+import { useState, useMemo, useDeferredValue } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  Search,
+  CalendarDays,
+  LockKeyhole,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  SlidersHorizontal,
+  ReceiptText,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import type { Expense, TimeRange } from '../types';
-import { totalAmount, filterByRange } from '../utils/analytics';
-import { CURRENCY_SYMBOL } from '../utils/constants';
-import { TrendingDown, Calendar, Flame } from '../utils/icons';
-import ExpenseCard from '../components/ExpenseCard';
-import EmptyState from '../components/EmptyState';
+import {
+  countLabel,
+  dayLabel,
+  inside,
+  money,
+  paisa,
+  period,
+  shift,
+  stats,
+  sum,
+  title,
+} from '../utils/period';
+import { Calendar, PeriodBar } from '../components/Periods';
+import Amounts from '../components/Amounts';
+import { DynamicIcon } from '../utils/icons';
 
-interface Props {
-  onEdit: (e: Expense) => void;
-}
-
-export default function HomePage({ onEdit }: Props) {
-  const { expenses, categories, deleteExpense, session, preferences, lock } = useApp();
-  const { prefs, mode } = session.entry;
+function Reminder() {
+  const {
+    session: {
+      entry: { prefs },
+    },
+    preferences,
+    expenses,
+  } = useApp();
   const [now] = useState(() => Date.now());
   const day = 86400000;
-  const due =
-    expenses.length > 0 &&
-    prefs.reminder > 0 &&
-    now > prefs.snooze &&
-    now >= (prefs.last ? prefs.last + prefs.reminder * day : prefs.since + 7 * day);
-  const [filter, setFilter] = useState<TimeRange>('month');
-
-  const filtered = useMemo(() => filterByRange(expenses, filter), [expenses, filter]);
-  const total = useMemo(() => totalAmount(filtered), [filtered]);
-  const todayTotal = useMemo(
-    () => totalAmount(expenses.filter((e) => isToday(parseISO(e.date)))),
-    [expenses],
+  if (
+    !expenses.length ||
+    !prefs.reminder ||
+    now <= prefs.snooze ||
+    now < (prefs.last ? prefs.last + prefs.reminder * day : prefs.since + 7 * day)
+  )
+    return null;
+  return (
+    <aside className="remind panel">
+      <h3>Keep your records safe</h3>
+      <p>
+        {prefs.last
+          ? 'Your last backup download started ' + Math.floor((now - prefs.last) / day) + ' days ago.'
+          : 'Save a backup in case you lose this device.'}
+      </p>
+      <Link to="/settings/backup">Save a backup</Link>
+      <button className="link" onClick={() => preferences({ snooze: now + 7 * day })}>
+        Remind later
+      </button>
+      <button
+        aria-label="Dismiss"
+        className="link"
+        onClick={() => preferences({ snooze: now + prefs.reminder * day })}
+      >
+        ×
+      </button>
+    </aside>
   );
-
-  const grouped = useMemo(() => {
-    const groups: { label: string; expenses: Expense[] }[] = [];
-    const map = new Map<string, Expense[]>();
-
-    const sorted = [...filtered].sort((a, b) => b.date.localeCompare(a.date));
-    sorted.forEach((e) => {
-      const key = e.date.slice(0, 10);
-      if (!map.has(key)) map.set(key, []);
-      map.get(key)!.push(e);
-    });
-
-    map.forEach((exps, dateStr) => {
-      const d = parseISO(dateStr);
-      let label: string;
-      if (isToday(d)) label = 'Today';
-      else if (isYesterday(d)) label = 'Yesterday';
-      else if (isThisWeek(d, { weekStartsOn: 1 })) label = format(d, 'EEEE');
-      else label = format(d, 'dd MMM yyyy');
-      groups.push({ label, expenses: exps });
-    });
-
-    return groups;
-  }, [filtered]);
-
-  const streak = useMemo(() => {
-    const days = new Set(expenses.map((e) => e.date.slice(0, 10)));
-    let count = 0;
-    const d = new Date();
-    while (days.has(format(d, 'yyyy-MM-dd'))) {
-      count++;
-      d.setDate(d.getDate() - 1);
-    }
-    return count;
-  }, [expenses]);
-
-  const ranges: { key: TimeRange; label: string }[] = [
-    { key: 'day', label: 'Daily' },
-    { key: 'week', label: 'Week' },
-    { key: 'month', label: 'Month' },
-    { key: 'year', label: 'Year' },
-    { key: 'all', label: 'All' },
-  ];
+}
+const empty = { q: '', ids: [] as string[], min: '', max: '', sort: 'new' };
+export default function HomePage({ detail = false }: { detail?: boolean }) {
+  const {
+    session,
+    expenses,
+    categories,
+    hidden,
+    today,
+    span,
+    selectPeriod,
+    focus,
+    lock,
+    inspect,
+    create,
+  } = useApp();
+  const navigate = useNavigate();
+  const [calendar, pick] = useState(false),
+    [search, show] = useState(false),
+    [more, expand] = useState(false);
+  const [filters, set] = useState(empty);
+  const [limit, page] = useState(40);
+  const { q, ids, min, max, sort } = filters;
+  const query = useDeferredValue(q.trim().toLowerCase());
+  const p = detail && focus ? focus.p : span;
+  const category = detail ? focus?.cat : undefined;
+  const yesterday = shift(period('day', today), -1).from;
+  const current = period('month', today);
+  const cats = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const daily = useMemo(() => stats(expenses, (e) => e.date), [expenses]);
+  const rows = useMemo(
+    () =>
+      expenses
+        .filter(
+          (e) =>
+            inside(p, e.date) &&
+            (!category || e.categoryId === category) &&
+            (!ids.length || ids.includes(e.categoryId)) &&
+            (!min || e.amount >= Number(min)) &&
+            (!max || e.amount <= Number(max)) &&
+            (!query ||
+              (e.description + ' ' + cats.get(e.categoryId)?.name).toLowerCase().includes(query)),
+        )
+        .sort((a, b) => {
+          if (sort === 'high' || sort === 'low')
+            return (a.amount - b.amount) * (sort === 'low' ? 1 : -1);
+          return (a.date === b.date ? 0 : a.date > b.date ? 1 : -1) * (sort === 'old' ? 1 : -1);
+        }),
+    [expenses, p, category, ids, min, max, query, cats, sort],
+  );
+  const groups = useMemo(() => stats(rows, (e) => e.date), [rows]);
+  const byDate = sort === 'old' || sort === 'new';
+  const isDay = p.kind === 'day';
+  function update(patch: Partial<typeof empty>) {
+    set({ ...filters, ...patch });
+    page(40);
+  }
+  const choose = (next: typeof p) => {
+    selectPeriod(next);
+    page(40);
+  };
+  const when = (d: string) =>
+    d === today ? 'Today' : d === yesterday ? 'Yesterday' : dayLabel(d, 'EEE, d MMM yyyy');
+  const month = p.kind === 'month' && p.from === current.from;
+  const total = useMemo(() => sum(rows), [rows]);
+  const includesFuture = rows.some((e) => e.date > today);
 
   return (
-    <div className="page">
-      <header className="page-header">
-        <div>
-          <p className="greeting">Hello there 👋</p>
-          <h1>Expense Tracker</h1>
-        </div>
-        {mode !== 'off' && (
-          <button className="btn-secondary" onClick={lock}>
-            Lock now
+    <div className="page studio">
+      <header className="mast">
+        {detail ? (
+          <>
+            <button
+              className="tap"
+              aria-label="Back"
+              onClick={() => (focus ? navigate(-1) : navigate('/', { replace: true }))}
+            >
+              <ChevronLeft />
+            </button>
+            <h1>{cats.get(category ?? '')?.name ?? 'Expenses'}</h1>
+          </>
+        ) : (
+          <h1 className="brand">
+            <span className="mark" aria-hidden="true" />
+            SpendWise
+          </h1>
+        )}
+        <Amounts />
+        {!detail && (
+          <button
+            className="tap"
+            aria-label={search ? 'Close search' : 'Search expenses'}
+            onClick={() => {
+              show(!search);
+              set(empty);
+              expand(false);
+              page(40);
+            }}
+          >
+            {search ? <X /> : <Search />}
+          </button>
+        )}
+        {!detail && session.entry.mode !== 'off' && (
+          <button className="tap" aria-label="Lock now" onClick={lock}>
+            <LockKeyhole />
           </button>
         )}
       </header>
-      {due && (
-        <div className="remind panel">
-          <h3>Keep your records safe</h3>
-          <p>
-            {prefs.last
-              ? 'Your last backup download started ' +
-                Math.floor((now - prefs.last) / day) +
-                ' days ago.'
-              : 'Save a backup in case you lose this device.'}
-          </p>
-          <Link to="/settings/backup">Save a backup</Link>{' '}
-          <button className="link" onClick={() => preferences({ snooze: Date.now() + day * 7 })}>
-            Remind later
-          </button>
-          <button
-            className="link"
-            aria-label="Dismiss"
-            onClick={() => preferences({ snooze: Date.now() + day * prefs.reminder })}
-          >
-            &times;
-          </button>
-        </div>
-      )}
-
-      <div className="summary-card">
-        <div className="summary-top">
-          <div>
-            <p className="summary-label">Total Spent</p>
-            <h2 className="summary-amount">
-              {CURRENCY_SYMBOL}
-              {total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-            </h2>
+      {search ? (
+        <div className="stack find">
+          <div className="search-line">
+            <Search size={20} />
+            <input
+              type="search"
+              autoFocus
+              placeholder="Search expenses or categories"
+              aria-label="Search records"
+              value={q}
+              onChange={(e) => update({ q: e.target.value })}
+            />
+            <button onClick={() => expand(!more)} aria-expanded={more} aria-label="Filters">
+              <SlidersHorizontal />
+            </button>
           </div>
-          <div className="summary-badge">
-            <Calendar size={14} />
-            <span>{format(new Date(), 'MMM yyyy')}</span>
-          </div>
-        </div>
-        <div className="summary-stats">
-          <div className="stat">
-            <TrendingDown size={16} className="stat-icon" />
-            <div>
-              <p className="stat-value">
-                {CURRENCY_SYMBOL}
-                {todayTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-              </p>
-              <p className="stat-label">Today</p>
+          {!more && (min || max || ids.length > 0 || sort !== 'new') && (
+            <button className="text-action" onClick={() => set({ ...empty, q })}>
+              Clear filters
+            </button>
+          )}
+          {more && (
+            <div className="panel stack">
+              <div className="split">
+                <label>
+                  Minimum ₹
+                  <input
+                    type="number"
+                    min="0"
+                    inputMode="decimal"
+                    value={min}
+                    onChange={(e) => update({ min: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Maximum ₹
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    value={max}
+                    onChange={(e) => update({ max: e.target.value })}
+                  />
+                </label>
+              </div>
+              {min && max && +min > +max && <p role="alert">Maximum must be at least the minimum.</p>}
+              <div className="chips">
+                {categories.map((c) => (
+                  <button
+                    key={c.id}
+                    aria-pressed={ids.includes(c.id)}
+                    onClick={() =>
+                      update({
+                        ids: ids.includes(c.id) ? ids.filter((id) => id !== c.id) : [...ids, c.id],
+                      })
+                    }
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+              <label>
+                Sort expenses
+                <select value={sort} onChange={(e) => update({ sort: e.target.value })}>
+                  <option value="new">Newest first</option>
+                  <option value="old">Oldest first</option>
+                  <option value="high">Highest amount</option>
+                  <option value="low">Lowest amount</option>
+                </select>
+              </label>
+              <button className="text-action" onClick={() => set({ ...empty, q })}>
+                Clear filters
+              </button>
             </div>
-          </div>
-          <div className="stat-divider" />
-          <div className="stat">
-            <Flame size={16} className="stat-icon" />
-            <div>
-              <p className="stat-value">
-                {streak} day{streak !== 1 ? 's' : ''}
-              </p>
-              <p className="stat-label">Tracking streak</p>
-            </div>
-          </div>
+          )}
         </div>
-      </div>
-
-      <div className="filter-tabs">
-        {ranges.map((r) => (
-          <button
-            key={r.key}
-            className={`filter-tab ${filter === r.key ? 'active' : ''}`}
-            onClick={() => setFilter(r.key)}
-          >
-            {r.label}
-          </button>
-        ))}
-      </div>
-
-      {grouped.length === 0 ? (
-        <EmptyState title="No expenses yet" message="Add your daily expenses using the + button below" />
       ) : (
-        <div className="expense-list">
-          {grouped.map((group) => (
-            <div key={group.label} className="expense-group">
-              <p className="group-label">{group.label}</p>
-              {group.expenses.map((exp) => (
-                <ExpenseCard
-                  key={exp.id}
-                  expense={exp}
-                  category={categories.find((c) => c.id === exp.categoryId)}
-                  onEdit={onEdit}
-                  onDelete={deleteExpense}
-                />
+        !detail && (
+          <section className="summary-card">
+            <div className="engraving" />
+            <p>
+              {month
+                ? includesFuture
+                  ? 'This month including future entries'
+                  : 'Spent this month'
+                : isDay
+                  ? 'Spent on ' + dayLabel(p.from, 'd MMM yyyy')
+                  : title(p)}
+            </p>
+            <strong>{money(total, hidden)}</strong>
+            <div className="summary-days">
+              {[today, yesterday].map((d) => (
+                <button key={d} onClick={() => choose(period('day', d))}>
+                  <span>{when(d)}</span>
+                  <b>{money(daily.get(d)?.total ?? 0, hidden)}</b>
+                </button>
               ))}
             </div>
-          ))}
+          </section>
+        )
+      )}
+      {!detail && (
+        <>
+          <div className="segments">
+            <button
+              aria-pressed={isDay && p.from === today}
+              onClick={() => choose(period('day', today))}
+            >
+              Today
+            </button>
+            <button
+              aria-pressed={isDay && p.from === yesterday}
+              onClick={() => choose(period('day', yesterday))}
+            >
+              Yesterday
+            </button>
+            <button aria-pressed={month} onClick={() => choose(current)}>
+              Month
+            </button>
+            <button
+              aria-pressed={!month && (!isDay || ![today, yesterday].includes(p.from))}
+              onClick={() => pick(true)}
+              aria-label="Choose dates"
+            >
+              <CalendarDays size={20} />
+            </button>
+          </div>
+          <PeriodBar value={p} change={choose} />
+          {calendar && <Calendar value={p} change={choose} close={() => pick(false)} />}
+        </>
+      )}
+      {detail && <h2>{title(p)}</h2>}
+      {(detail || search) && (
+        <div className="result-total">
+          <span>{countLabel(rows.length)}</span>
+          <strong>{money(total, hidden)}</strong>
         </div>
+      )}
+      {!detail && !search && <Reminder />}
+      {!rows.length && (
+        <div className="blank">
+          <ReceiptText size={32} />
+          <h2>
+            {search
+              ? 'No matching expenses'
+              : isDay
+                ? 'No expenses on ' + dayLabel(p.from)
+                : 'No expenses here yet'}
+          </h2>
+          {search ? (
+            <button
+              className="text-action"
+              onClick={() => {
+                if (p.kind === 'all') set(empty);
+                else choose(period('all', today));
+              }}
+            >
+              {p.kind === 'all' ? 'Clear filters' : 'Search all dates'}
+            </button>
+          ) : (
+            <button className="text-action" onClick={() => create(isDay ? p.from : today)}>
+              {isDay ? 'Add expense for ' + dayLabel(p.from, 'd MMM') : 'Add an expense'}
+            </button>
+          )}
+        </div>
+      )}
+      {!detail && !search && isDay && <div className="day-info">{countLabel(rows.length)}</div>}
+      <div className="ledger">
+        {rows.slice(0, limit).map((e, i) => {
+          const c = cats.get(e.categoryId);
+          return (
+            <div key={e.id}>
+              {byDate && rows[i - 1]?.date !== e.date && (
+                <div className="group-line">
+                  <h2>{when(e.date)}</h2>
+                  <span>{money(groups.get(e.date)!.total, hidden)}</span>
+                </div>
+              )}
+              <button className="record" onClick={() => inspect(e)}>
+                <span className="swatch" style={{ '--tone': c?.color } as React.CSSProperties}>
+                  <DynamicIcon name={c?.icon ?? 'Wallet'} size={21} />
+                </span>
+                <span className="record-name">
+                  <b>{e.description || c?.name || 'Expense'}</b>
+                  <small>
+                    {e.description && byDate
+                      ? c?.name
+                      : !byDate
+                        ? when(e.date)
+                        : dayLabel(e.date, 'd MMM yyyy')}
+                  </small>
+                </span>
+                <b>{money(paisa(e.amount), hidden)}</b>
+                <ChevronRight size={15} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      {rows.length > limit && (
+        <button className="more" onClick={() => page(limit + 40)}>
+          Show more expenses
+        </button>
       )}
     </div>
   );
