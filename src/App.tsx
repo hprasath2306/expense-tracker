@@ -35,8 +35,19 @@ export default function App() {
   }, []);
   const appearance = session?.entry.prefs ?? gate?.entry?.prefs;
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = appearance?.theme ?? 'system';
+    const theme = appearance?.theme ?? 'system';
+    document.documentElement.dataset.theme = theme;
+    const system = window.matchMedia('(prefers-color-scheme: dark)');
+    function syncBars() {
+      const dark = theme === 'dark' || (theme === 'system' && system.matches);
+      for (const tag of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+        tag.content = dark ? '#171820' : '#ffffff';
+      }
+    }
+    syncBars();
+    system.addEventListener('change', syncBars);
     document.documentElement.dataset.size = appearance?.size ?? 'normal';
+    return () => system.removeEventListener('change', syncBars);
   }, [appearance]);
   if (!session)
     return gate ? (

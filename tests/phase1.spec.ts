@@ -50,8 +50,8 @@ test('offline add, local assets, category and modal Back', async ({ page: p, con
   await click(p, 'Categories');
   await click(p, 'Add');
   await p.locator('.modal input').fill('Trips');
-  p.once('dialog', (d) => d.accept());
   await p.goBack();
+  await click(p, 'Discard changes');
   await expect(p.locator('.modal')).toHaveCount(0);
   await p.goBack();
   await expect(p.locator('.summary-card')).toBeVisible();

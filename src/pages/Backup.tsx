@@ -1,3 +1,4 @@
+import { ask } from '../utils/confirm';
 import { confirmSecret } from '../utils/storage';
 import { useState } from 'react';
 import { useApp } from '../context/AppContext';
@@ -188,7 +189,10 @@ export function Restore({
             label="Restore data"
             run={async () => {
               if (!local && (encrypted || secret || again)) confirmSecret(secret, again);
-              if ((replace || recovery) && !window.confirm('Permanently replace all local records?'))
+              if (
+                (replace || recovery) &&
+                !(await ask('Replace all records on this device with the backup?', 'Replace records'))
+              )
                 return;
               await restore(combined && !replace ? combined.data : preview, secret);
             }}

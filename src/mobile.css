@@ -943,3 +943,45 @@ input::placeholder {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
+
+.confirmation {
+  margin: auto;
+  width: min(360px, calc(100% - 36px));
+  padding: 24px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: 0 16px 48px #10102940;
+  overflow-wrap: anywhere;
+}
+.confirmation::backdrop {
+  background: #09091880;
+}
+.confirmation span {
+  display: block;
+  color: var(--brand);
+  font-weight: 650;
+  font-size: 0.95rem;
+}
+.confirmation h2 {
+  font-size: 1.28rem;
+  margin: 12px 0 22px;
+  line-height: 1.35;
+  letter-spacing: -0.03em;
+}
+.confirmation button {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  min-height: 48px;
+  border-radius: 12px;
+  font-weight: 600;
+  background: var(--wash);
+  color: var(--brand);
+}
+.confirmation button + button {
+  margin-top: 8px;
+  color: var(--danger);
+  background: none;
+}

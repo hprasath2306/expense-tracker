@@ -1,3 +1,4 @@
+import { ask } from '../utils/confirm';
 import { confirmSecret } from '../utils/storage';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -192,7 +193,10 @@ function ChangeLock({ choice, apply }: { choice: Mode; apply: (value: string) =>
           if (
             mode === 'encrypted' &&
             choice !== 'encrypted' &&
-            !confirm('Remove password protection from the records saved on this device?')
+            !(await ask(
+              'Remove password protection from the records saved on this device?',
+              'Remove protection',
+            ))
           )
             return;
           await apply(secret);

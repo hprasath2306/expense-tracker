@@ -1,12 +1,11 @@
+import { ask } from '../utils/confirm';
 import { useEffect, useCallback, useEffectEvent, useRef } from 'react';
 
 export function useDiscard(close: () => void, fields: string[], active = true) {
   const baseline = useRef('');
   const finished = useRef(false);
   const value = JSON.stringify(fields);
-  const shouldDiscard = useEffectEvent(
-    (initial: string) => initial === value || window.confirm('Discard unsaved changes?'),
-  );
+  const changed = useEffectEvent(() => baseline.current !== value);
   const dismiss = useEffectEvent(close);
   const initial = useEffectEvent(() => value);
   useEffect(() => {
@@ -15,9 +14,20 @@ export function useDiscard(close: () => void, fields: string[], active = true) {
     finished.current = false;
     const push = () => history.pushState({ ...history.state, sheet: true }, '');
     if (!history.state?.sheet) push();
-    function back() {
-      if (finished.current || shouldDiscard(baseline.current)) dismiss();
-      else push();
+    async function back() {
+      if (document.querySelector('dialog[open]')) {
+        push();
+        return;
+      }
+      if (finished.current || !changed()) {
+        dismiss();
+        return;
+      }
+      push();
+      if (await ask('Discard unsaved changes?', 'Discard changes', 'Keep editing')) {
+        finished.current = true;
+        history.back();
+      }
     }
 
     const sheet = document.querySelector<HTMLElement>('.modal');
@@ -28,6 +38,7 @@ export function useDiscard(close: () => void, fields: string[], active = true) {
         sheet.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
     }
     function key(event: KeyboardEvent) {
+      if (document.querySelector('dialog[open]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         history.back();

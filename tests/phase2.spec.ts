@@ -151,8 +151,8 @@ test('hide, restore and move a category without losing history', async ({ page: 
   await p.getByText('Delete category', { exact: true }).click();
   await expect(p.getByRole('button', { name: /Move expenses/ })).toBeDisabled();
   await p.locator('.manage select').selectOption('groceries');
-  p.once('dialog', (d) => d.accept());
   await p.getByRole('button', { name: /Move expenses/ }).click();
+  await click(p, 'Move and delete');
   await expect(p.locator('.modal')).toHaveCount(0);
   await p.locator('.record').filter({ hasText: 'Groceries' }).click();
   await expect(p.locator('.record')).toHaveCount(2);
@@ -212,8 +212,8 @@ test('empty first launch, create and rename category, cancel an edit', async ({ 
   await p.getByLabel('Amount', { exact: true }).fill('55.45');
   await click(p, 'All categories');
   await click(p, 'Books');
-  p.once('dialog', (d) => d.dismiss());
   await p.goBack();
+  await click(p, 'Keep editing');
   await expect(p.getByLabel('Amount', { exact: true })).toHaveValue('55.45');
   await click(p, 'Save expense');
   await expect(p.locator('.record')).toContainText('Books');
@@ -286,4 +286,49 @@ test('show more keeps totals on large histories and search finds older records',
   await click(p, 'Search expenses');
   await p.getByLabel('Search records').fill('Item 501');
   await expect(p.locator('.record')).toHaveCount(1);
+});
+
+test('SpendWise discard dialog preserves drafts on Back and Escape', async ({ page: p }) => {
+  await setup(p);
+  await click(p, 'Add expense');
+  const amount = p.getByLabel('Amount', { exact: true });
+  await amount.fill('25');
+  const question = p.getByRole('dialog', { name: 'Discard unsaved changes?' });
+  await click(p, 'Close');
+  await expect(question).toContainText('SpendWise');
+  await p.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(amount).toHaveValue('25');
+  await p.goBack();
+  await expect(question).toBeVisible();
+  await p.goBack();
+  await expect(question).toHaveCount(0);
+  await expect(amount).toHaveValue('25');
+  await click(p, 'Close');
+  await click(p, 'Discard changes');
+  await expect(p.locator('.modal')).toHaveCount(0);
+  await expect(p.locator('.record')).toHaveCount(2);
+});
+test('system bars follow the phone and explicit app theme overrides', async ({ page: p }) => {
+  await p.emulateMedia({ colorScheme: 'dark' });
+  await setup(p);
+  const color = () =>
+    p.evaluate(
+      () =>
+        Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')).find(
+          (m) => matchMedia(m.media).matches,
+        )?.content,
+    );
+  await expect.poll(color).toBe('#171820');
+  await p.emulateMedia({ colorScheme: 'light' });
+  await expect.poll(color).toBe('#ffffff');
+  await click(p, 'Settings');
+  await p.locator('[href="/settings/appearance"]').click();
+  await p.getByLabel('App theme').selectOption('dark');
+  await expect.poll(color).toBe('#171820');
+  await p.emulateMedia({ colorScheme: 'dark' });
+  await p.getByLabel('App theme').selectOption('light');
+  await expect.poll(color).toBe('#ffffff');
+  await p.reload();
+  await expect.poll(color).toBe('#ffffff');
 });

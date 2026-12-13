@@ -1,3 +1,4 @@
+import { ask } from '../utils/confirm';
 import { Search, ChevronRight } from 'lucide-react';
 import Amounts from '../components/Amounts';
 import { stats, inside, money, countLabel } from '../utils/period';
@@ -98,11 +99,12 @@ export default function CategoriesPage() {
     if (!editCat || (!target && used)) return;
     const other = categories.find((c) => c.id === target);
     if (
-      !confirm(
+      !(await ask(
         (used ? 'Move ' + countLabel(used) + ' to ' + other?.name + ' and delete ' : 'Delete ') +
           editCat.name +
           '?',
-      )
+        used ? 'Move and delete' : 'Delete category',
+      ))
     )
       return;
     if (
