@@ -1,142 +1,122 @@
+import { isValid, parseISO } from 'date-fns';
 import type { Expense, Category, MonthlyBudget } from '../types';
-import { DEFAULT_CATEGORIES, STORAGE_KEYS } from './constants';
 
-export interface BackupData {
-  version: number;
-  app: string;
-  exportedAt: string;
+export interface Ledger {
   expenses: Expense[];
   categories: Category[];
   budgets: MonthlyBudget[];
 }
-
-function loadJSON<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
+export type Backup = Ledger & { app: 'spendwise'; version: 1; exportedAt: string };
+export function check(ok: unknown, message = 'Invalid or damaged SpendWise data.'): asserts ok {
+  if (!ok) throw new Error(message);
+}
+function validId(x: unknown) {
+  return typeof x === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(x);
+}
+function amount(n: number) {
+  return (
+    Number.isFinite(n) &&
+    n > 0 &&
+    Number.isSafeInteger(Math.round(n * 100)) &&
+    Math.abs(n * 100 - Math.round(n * 100)) < 0.0001
+  );
+}
+function date(x: string) {
+  return typeof x === 'string' && /^\d{4}-\d{2}-\d{2}(T.*)?$/.test(x) && isValid(parseISO(x));
+}
+export function validate(l: Ledger): Ledger {
+  check(l && Array.isArray(l.expenses) && Array.isArray(l.categories) && Array.isArray(l.budgets));
+  const cats = new Set<string>(),
+    ids = new Set<string>(),
+    months = new Set<string>();
+  for (const c of l.categories) {
+    check(
+      c &&
+        validId(c.id) &&
+        !cats.has(c.id) &&
+        typeof c.name === 'string' &&
+        c.name.trim() &&
+        validId(c.icon) &&
+        /^#[\da-f]{6}$/i.test(c.color) &&
+        typeof c.isDefault === 'boolean',
+      'Invalid or duplicate category.',
+    );
+    cats.add(c.id);
   }
-}
-
-function saveJSON<T>(key: string, data: T): void {
-  localStorage.setItem(key, JSON.stringify(data));
-}
-
-export function loadExpenses(): Expense[] {
-  return loadJSON<Expense[]>(STORAGE_KEYS.EXPENSES, []);
-}
-
-export function saveExpenses(expenses: Expense[]): void {
-  saveJSON(STORAGE_KEYS.EXPENSES, expenses);
-}
-
-export function loadCategories(): Category[] {
-  const stored = loadJSON<Category[] | null>(STORAGE_KEYS.CATEGORIES, null);
-  if (!stored) {
-    saveJSON(STORAGE_KEYS.CATEGORIES, DEFAULT_CATEGORIES);
-    return DEFAULT_CATEGORIES;
+  for (const e of l.expenses) {
+    check(
+      e &&
+        validId(e.id) &&
+        !ids.has(e.id) &&
+        amount(e.amount) &&
+        typeof e.description === 'string' &&
+        date(e.date) &&
+        e.date.length === 10 &&
+        date(e.createdAt) &&
+        cats.has(e.categoryId),
+      'Invalid expense, duplicate ID or missing category.',
+    );
+    ids.add(e.id);
   }
-  return stored;
+  for (const b of l.budgets) {
+    check(
+      b &&
+        typeof b.month === 'string' &&
+        /^\d{4}-(0[1-9]|1[0-2])$/.test(b.month) &&
+        !months.has(b.month) &&
+        amount(b.amount),
+      'Invalid or duplicate budget.',
+    );
+    months.add(b.month);
+  }
+  return { expenses: l.expenses, categories: l.categories, budgets: l.budgets };
 }
-
-export function saveCategories(categories: Category[]): void {
-  saveJSON(STORAGE_KEYS.CATEGORIES, categories);
-}
-
-export function loadBudgets(): MonthlyBudget[] {
-  return loadJSON<MonthlyBudget[]>(STORAGE_KEYS.BUDGETS, []);
-}
-
-export function saveBudgets(budgets: MonthlyBudget[]): void {
-  saveJSON(STORAGE_KEYS.BUDGETS, budgets);
-}
-
-export function exportAllData(): void {
-  const data: BackupData = {
-    version: 1,
-    app: 'spendwise',
-    exportedAt: new Date().toISOString(),
-    expenses: loadExpenses(),
-    categories: loadCategories(),
-    budgets: loadBudgets(),
+export function merge(a: Ledger, b: Ledger) {
+  let conflicts = 0;
+  function join<T>(local: T[], incoming: T[], key: (t: T) => string) {
+    const map = new Map(local.map((x) => [key(x), x]));
+    return [
+      ...local,
+      ...incoming.filter((x) => {
+        const old = map.get(key(x));
+        if (old && JSON.stringify(old) !== JSON.stringify(x)) conflicts++;
+        return !old;
+      }),
+    ];
+  }
+  const data = {
+    expenses: join(a.expenses, b.expenses, (e) => e.id),
+    categories: join(a.categories, b.categories, (c) => c.id),
+    budgets: join(a.budgets, b.budgets, (b) => b.month),
   };
-
-  const json = JSON.stringify(data, null, 2);
-  const blob = new Blob([json], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const date = new Date().toISOString().slice(0, 10);
-
+  return { data, conflicts };
+}
+export function readBackup(b: Backup) {
+  check(
+    b?.app === 'spendwise' && b.version === 1 && date(b.exportedAt),
+    'Unsupported backup version or export date.',
+  );
+  return {
+    ...validate({ ...b, budgets: b.budgets === undefined ? [] : b.budgets }),
+    exportedAt: b.exportedAt,
+  };
+}
+export function download(value: unknown, extension: string) {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(value)], { type: 'application/octet-stream' }),
+  );
   const a = document.createElement('a');
   a.href = url;
-  a.download = `spendwise-backup-${date}.json`;
-  document.body.appendChild(a);
+  a.download = 'SpendWise-' + new Date().toISOString().slice(0, 10) + '.' + extension;
+  document.body.append(a);
   a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-
-export function validateBackup(data: unknown): data is BackupData {
-  if (!data || typeof data !== 'object') return false;
-  const d = data as Record<string, unknown>;
-  if (d.app !== 'spendwise') return false;
-  if (!Array.isArray(d.expenses)) return false;
-  if (!Array.isArray(d.categories)) return false;
-  return true;
-}
-
-export function parseBackupFile(file: File): Promise<BackupData> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(reader.result as string);
-        if (!validateBackup(parsed)) {
-          reject(new Error('Invalid backup file. Make sure this is a SpendWise export.'));
-          return;
-        }
-        resolve(parsed);
-      } catch {
-        reject(new Error('Could not read the file. Make sure it is a valid JSON file.'));
-      }
-    };
-    reader.onerror = () => reject(new Error('Failed to read the file.'));
-    reader.readAsText(file);
-  });
-}
-
-export function importReplace(data: BackupData): void {
-  saveExpenses(data.expenses);
-  saveCategories(data.categories);
-  saveBudgets(data.budgets ?? []);
-}
-
-export function importMerge(data: BackupData): { expenses: Expense[]; categories: Category[]; budgets: MonthlyBudget[] } {
-  const existingExpenses = loadExpenses();
-  const existingCategories = loadCategories();
-  const existingBudgets = loadBudgets();
-
-  const expenseIds = new Set(existingExpenses.map(e => e.id));
-  const mergedExpenses = [
-    ...existingExpenses,
-    ...data.expenses.filter(e => !expenseIds.has(e.id)),
-  ];
-
-  const categoryIds = new Set(existingCategories.map(c => c.id));
-  const mergedCategories = [
-    ...existingCategories,
-    ...data.categories.filter(c => !categoryIds.has(c.id)),
-  ];
-
-  const budgetMonths = new Set(existingBudgets.map(b => b.month));
-  const mergedBudgets = [
-    ...existingBudgets,
-    ...(data.budgets ?? []).filter(b => !budgetMonths.has(b.month)),
-  ];
-
-  saveExpenses(mergedExpenses);
-  saveCategories(mergedCategories);
-  saveBudgets(mergedBudgets);
-
-  return { expenses: mergedExpenses, categories: mergedCategories, budgets: mergedBudgets };
+export function confirmSecret(value: string, confirmation: string, pin = false) {
+  check(
+    pin ? /^\d{6}$/.test(value) : value.trim().length >= 12,
+    pin ? 'Enter six digits.' : 'Use at least 12 characters.',
+  );
+  check(value === confirmation, 'Entries do not match.');
 }

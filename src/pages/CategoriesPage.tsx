@@ -1,18 +1,41 @@
+import { useDiscard } from '../hooks/useDiscard';
 import { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import type { Category } from '../types';
 import { DynamicIcon, Plus, Trash2, Edit2, X, Check } from '../utils/icons';
 
 const ICON_OPTIONS = [
-  'UtensilsCrossed', 'Car', 'ShoppingBag', 'Receipt', 'Clapperboard',
-  'Heart', 'GraduationCap', 'Apple', 'Home', 'Wallet',
-  'CircleDollarSign', 'Flame', 'Target', 'Tag',
+  'UtensilsCrossed',
+  'Car',
+  'ShoppingBag',
+  'Receipt',
+  'Clapperboard',
+  'Heart',
+  'GraduationCap',
+  'Apple',
+  'Home',
+  'Wallet',
+  'CircleDollarSign',
+  'Flame',
+  'Target',
+  'Tag',
 ];
 
 const COLOR_OPTIONS = [
-  '#F97316', '#3B82F6', '#EC4899', '#8B5CF6', '#EF4444',
-  '#10B981', '#6366F1', '#14B8A6', '#F59E0B', '#6B7280',
-  '#D946EF', '#0EA5E9', '#84CC16', '#F43F5E',
+  '#F97316',
+  '#3B82F6',
+  '#EC4899',
+  '#8B5CF6',
+  '#EF4444',
+  '#10B981',
+  '#6366F1',
+  '#14B8A6',
+  '#F59E0B',
+  '#6B7280',
+  '#D946EF',
+  '#0EA5E9',
+  '#84CC16',
+  '#F43F5E',
 ];
 
 export default function CategoriesPage() {
@@ -39,18 +62,19 @@ export default function CategoriesPage() {
     setShowForm(true);
   }
 
-  function handleSave() {
+  const { onClose, done } = useDiscard(() => setShowForm(false), [name, icon, color], showForm);
+  async function handleSave() {
     if (!name.trim()) return;
     if (editCat) {
-      updateCategory({ ...editCat, name: name.trim(), icon, color });
+      if (!(await updateCategory({ ...editCat, name: name.trim(), icon, color }))) return;
     } else {
-      addCategory({ name: name.trim(), icon, color });
+      if (!(await addCategory({ name: name.trim(), icon, color }))) return;
     }
-    setShowForm(false);
+    done();
   }
 
   function handleDelete(id: string) {
-    const usedCount = expenses.filter(e => e.categoryId === id).length;
+    const usedCount = expenses.filter((e) => e.categoryId === id).length;
     if (usedCount > 0) {
       alert(`This category is used by ${usedCount} expense(s). Delete those first.`);
       return;
@@ -68,11 +92,13 @@ export default function CategoriesPage() {
       </header>
 
       {showForm && (
-        <div className="modal-overlay" onClick={() => setShowForm(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
+        <div className="modal-overlay" onClick={onClose}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2>{editCat ? 'Edit Category' : 'New Category'}</h2>
-              <button className="icon-btn" onClick={() => setShowForm(false)}><X size={20} /></button>
+              <button className="icon-btn" onClick={onClose}>
+                <X size={20} />
+              </button>
             </div>
             <div className="form-group">
               <label>Name</label>
@@ -80,14 +106,14 @@ export default function CategoriesPage() {
                 type="text"
                 placeholder="Category name"
                 value={name}
-                onChange={e => setName(e.target.value)}
+                onChange={(e) => setName(e.target.value)}
                 autoFocus
               />
             </div>
             <div className="form-group">
               <label>Icon</label>
               <div className="icon-picker">
-                {ICON_OPTIONS.map(ic => (
+                {ICON_OPTIONS.map((ic) => (
                   <button
                     key={ic}
                     type="button"
@@ -102,7 +128,7 @@ export default function CategoriesPage() {
             <div className="form-group">
               <label>Color</label>
               <div className="color-picker">
-                {COLOR_OPTIONS.map(c => (
+                {COLOR_OPTIONS.map((c) => (
                   <button
                     key={c}
                     type="button"
@@ -123,7 +149,7 @@ export default function CategoriesPage() {
       )}
 
       <div className="category-list">
-        {categories.map(cat => (
+        {categories.map((cat) => (
           <div key={cat.id} className="category-row">
             <div className="category-row-left">
               <div
@@ -141,7 +167,11 @@ export default function CategoriesPage() {
               <button className="icon-btn-sm" onClick={() => openEdit(cat)} aria-label="Edit">
                 <Edit2 size={14} />
               </button>
-              <button className="icon-btn-sm danger" onClick={() => handleDelete(cat.id)} aria-label="Delete">
+              <button
+                className="icon-btn-sm danger"
+                onClick={() => handleDelete(cat.id)}
+                aria-label="Delete"
+              >
                 <Trash2 size={14} />
               </button>
             </div>

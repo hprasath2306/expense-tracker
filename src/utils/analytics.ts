@@ -66,11 +66,12 @@ export function dailyTotals(expenses: Expense[], range: TimeRange, refDate = new
       start = startOfYear(refDate);
       end = endOfYear(refDate);
       break;
-    default:
+    default: {
       if (filtered.length === 0) return [];
       const dates = filtered.map(e => parseISO(e.date)).sort((a, b) => a.getTime() - b.getTime());
       start = dates[0];
       end = dates[dates.length - 1];
+    }
   }
 
   return eachDayOfInterval({ start, end }).map(d => ({

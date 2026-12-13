@@ -1,207 +1,333 @@
-import { useRef, useState } from 'react';
-import { useApp } from '../context/AppContext';
-import { Download, Upload, FileText, AlertTriangle } from '../utils/icons';
+import { confirmSecret } from '../utils/storage';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  exportAllData, parseBackupFile, importReplace, importMerge,
-} from '../utils/storage';
-// import { exportExpensesAsPDF } from '../utils/report';
+  ShieldCheck,
+  LockKeyhole,
+  ChevronRight,
+  ChevronLeft,
+  Download,
+  Upload,
+  Bell,
+  HardDrive,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { unlock, type Mode } from '../utils/database';
+import { Privacy, Task, Secret, DeleteCheck } from '../components/Privacy';
+import { Backup, Restore, Counts } from './Backup';
 
-type ImportMode = 'replace' | 'merge';
-type Status = { type: 'success' | 'error'; message: string } | null;
-
+const modes = { off: 'Off', pin: 'PIN lock', encrypted: 'Enhanced privacy' };
+const titles = {
+  protection: 'App lock & encryption',
+  privacy: 'Privacy information',
+  backup: 'Create backup',
+  restore: 'Restore backup',
+  reminders: 'Backup reminders',
+  storage: 'Local storage',
+  delete: 'Delete all data',
+};
+function Row({
+  to,
+  icon: Icon,
+  detail,
+}: {
+  to: keyof typeof titles;
+  icon: LucideIcon;
+  detail?: string;
+}) {
+  return (
+    <Link className="setting" to={'/settings/' + to} state={{ settings: true }}>
+      <Icon size={20} />
+      <span>
+        {titles[to]}
+        {detail && <small>{detail}</small>}
+      </span>
+      <ChevronRight size={17} />
+    </Link>
+  );
+}
+function Protection() {
+  const { session, save, preferences, lock } = useApp();
+  const { mode, prefs } = session.entry;
+  const [choice, choose] = useState<Mode>(mode);
+  const [current, verify] = useState(''),
+    [secret, set] = useState(''),
+    [again, repeat] = useState('');
+  const [message, notify] = useState('');
+  const pin = choice === 'pin';
+  return (
+    <>
+      <p>Current protection · {modes[mode]}</p>
+      <Task
+        label="Save protection"
+        run={async () => {
+          notify('');
+          if (mode !== 'off') await unlock(session.entry, current);
+          if (choice !== 'off') confirmSecret(secret, again, pin);
+          if (
+            mode === 'encrypted' &&
+            choice !== 'encrypted' &&
+            !confirm('Your records will be stored without encryption. Continue?')
+          )
+            return;
+          if (await save(session.data, prefs, { mode: choice, secret })) {
+            verify('');
+            set('');
+            repeat('');
+            notify('Protection saved.');
+          }
+        }}
+      >
+        <label>
+          Protection
+          <select
+            value={choice}
+            onChange={(e) => {
+              choose(e.target.value as Mode);
+              set('');
+              repeat('');
+              notify('');
+            }}
+          >
+            {Object.entries(modes).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+        {mode !== 'off' && (
+          <Secret
+            pin={mode === 'pin'}
+            label={mode === 'pin' ? 'Current PIN' : 'Current local password'}
+            value={current}
+            set={verify}
+          />
+        )}
+        {choice !== 'off' && (
+          <>
+            <p>
+              {pin
+                ? 'A six-digit PIN hides the app from casual view. Saved records remain unencrypted.'
+                : 'Encrypt expenses, budgets and categories on this device. Use a unique password of at least 12 characters. Preferences stay readable.'}
+            </p>
+            <p className="warn">
+              Keep an encrypted backup. If you forget this {pin ? 'PIN' : 'password'}, you will need to
+              reset the app or restore from a backup.
+            </p>
+            <Secret label={pin ? 'New PIN' : 'New local password'} pin={pin} value={secret} set={set} />
+            <Secret
+              label={pin ? 'Confirm PIN' : 'Confirm local password'}
+              pin={pin}
+              value={again}
+              set={repeat}
+            />
+          </>
+        )}
+      </Task>
+      {message && <p role="status">{message}</p>}
+      {mode !== 'off' && (
+        <>
+          <label>
+            Lock after leaving app
+            <select
+              value={prefs.timeout}
+              onChange={(e) => preferences({ timeout: Number(e.target.value) })}
+            >
+              {[0, 30, 60, 300, 900].map((n, i) => (
+                <option key={n} value={n}>
+                  {['Immediately', '30 seconds', '1 minute', '5 minutes', '15 minutes'][i]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={prefs.hide}
+              onChange={(e) => preferences({ hide: e.target.checked })}
+            />{' '}
+            Hide content in background
+          </label>
+          <p>Locking closes unsaved forms. Browser previews may still show snapshots.</p>
+          <button className="btn-secondary" onClick={lock}>
+            Lock now
+          </button>
+        </>
+      )}
+    </>
+  );
+}
+function Storage() {
+  const { session } = useApp();
+  const [status, set] = useState('Checking storage...');
+  useEffect(() => {
+    Promise.all([navigator.storage?.persisted?.(), navigator.storage?.estimate?.()])
+      .then(([persistent, estimate]) =>
+        set(
+          (persistent ? 'Persistent storage' : 'Browser-managed storage') +
+            (estimate?.usage
+              ? ' · About ' + Math.ceil(estimate.usage / 1024) + ' KB for this site'
+              : ''),
+        ),
+      )
+      .catch(() => set('Storage details unavailable'));
+  }, []);
+  return (
+    <>
+      <Counts data={session.data} />
+      <p>{status}</p>
+      <p>Clearing site data can remove your records. Export a backup before changing devices.</p>
+      {navigator.storage?.persist && (
+        <Task
+          label="Request persistent storage"
+          run={async () =>
+            set(
+              (await navigator.storage.persist())
+                ? 'Persistent storage granted.'
+                : 'Browser kept standard storage. Keep a backup.',
+            )
+          }
+        />
+      )}
+    </>
+  );
+}
+function Delete() {
+  const { session, erase } = useApp();
+  const [value, set] = useState('');
+  const mode = session.entry.mode;
+  return (
+    <>
+      <Counts data={session.data} />
+      <Link to="/settings/backup">Create a backup first</Link>
+      {mode !== 'off' && (
+        <Secret
+          label={mode === 'pin' ? 'Current PIN' : 'Current local password'}
+          pin={mode === 'pin'}
+          value={value}
+          set={set}
+        />
+      )}
+      <DeleteCheck
+        run={async () => {
+          await unlock(session.entry, value);
+          await erase();
+        }}
+      />
+    </>
+  );
+}
+function RestoreSettings() {
+  const { session, save } = useApp();
+  const [done, finish] = useState(false);
+  if (done)
+    return (
+      <div role="status">
+        <h2>Restore complete</h2>
+        <Counts data={session.data} />
+      </div>
+    );
+  return (
+    <Restore
+      local={session.data}
+      restore={async (data) => {
+        if (await save(data)) finish(true);
+      }}
+    />
+  );
+}
 export default function SettingsPage() {
-  const { expenses, categories, reloadData } = useApp();
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [status, setStatus] = useState<Status>(null);
-  const [confirmState, setConfirmState] = useState<{
-    file: File;
-    expenseCount: number;
-    categoryCount: number;
-  } | null>(null);
-
-  function showStatus(type: 'success' | 'error', message: string) {
-    setStatus({ type, message });
-    setTimeout(() => setStatus(null), 3000);
-  }
-
-  function handleExport() {
-    exportAllData();
-    showStatus('success', 'Backup downloaded successfully!');
-  }
-
-  function handleImportClick() {
-    fileRef.current?.click();
-  }
-
-  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = '';
-
-    try {
-      const data = await parseBackupFile(file);
-      setConfirmState({
-        file,
-        expenseCount: data.expenses.length,
-        categoryCount: data.categories.length,
-      });
-      setStatus(null);
-    } catch (err) {
-      showStatus('error', (err as Error).message);
-    }
-  }
-
-  async function handleConfirmImport(mode: ImportMode) {
-    if (!confirmState) return;
-    try {
-      const data = await parseBackupFile(confirmState.file);
-      if (mode === 'replace') {
-        importReplace(data);
-        reloadData({
-          expenses: data.expenses,
-          categories: data.categories,
-          budgets: data.budgets ?? [],
-        });
-      } else {
-        const merged = importMerge(data);
-        reloadData(merged);
-      }
-      showStatus('success', mode === 'replace'
-        ? `Restored ${data.expenses.length} expenses and ${data.categories.length} categories.`
-        : `Merged data successfully. New entries have been added.`);
-    } catch (err) {
-      showStatus('error', (err as Error).message);
-    }
-    setConfirmState(null);
-  }
+  const { session, preferences, lock } = useApp();
+  const { prefs, mode } = session.entry;
+  const navigate = useNavigate(),
+    location = useLocation();
+  const tab = location.pathname.split('/')[2] as keyof typeof titles;
+  const last = prefs.last
+    ? 'Last export requested ' + new Date(prefs.last).toLocaleDateString()
+    : 'No export requested yet';
 
   return (
-    <div className="page">
+    <div className="page panel stack" key={tab}>
       <header className="page-header">
-        <h1>Settings</h1>
-      </header>
-
-      <div className="settings-section">
-        <h3 className="settings-section-title">Data Management</h3>
-        <p className="settings-section-desc">
-          Your data is stored on this device. Export a backup to transfer it to another device or keep a safe copy.
-        </p>
-
-        <div className="settings-card">
-          <div className="settings-card-left">
-            <div className="settings-icon export-icon">
-              <Upload size={20} />
-            </div>
-            <div>
-              <p className="settings-card-title">Export Data</p>
-              <p className="settings-card-desc">
-                {expenses.length} expense{expenses.length !== 1 ? 's' : ''}, {categories.length} categor{categories.length !== 1 ? 'ies' : 'y'}
-              </p>
-            </div>
-          </div>
-          <button className="btn-settings" onClick={handleExport}>
-            Export
-          </button>
-        </div>
-
-        <div className="settings-card">
-          <div className="settings-card-left">
-            <div className="settings-icon import-icon">
-              <Download size={20} />
-            </div>
-            <div>
-              <p className="settings-card-title">Import Data</p>
-              <p className="settings-card-desc">Restore from a backup file</p>
-            </div>
-          </div>
-          <button className="btn-settings" onClick={handleImportClick}>
-            Import
-          </button>
-        </div>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".json,application/json"
-          onChange={handleFileSelect}
-          hidden
-        />
-      </div>
-
-      {/* Reports section - coming soon
-      <div className="settings-section">
-        <h3 className="settings-section-title">Reports</h3>
-        <p className="settings-section-desc">
-          Download a PDF summary of all your expenses with category breakdown.
-        </p>
-
-        <div className="settings-card">
-          <div className="settings-card-left">
-            <div className="settings-icon report-icon">
-              <FileBarChart size={20} />
-            </div>
-            <div>
-              <p className="settings-card-title">Export as PDF</p>
-              <p className="settings-card-desc">Summary report with category breakdown</p>
-            </div>
-          </div>
+        {tab && (
           <button
-            className="btn-settings"
-            onClick={handleExportPDF}
-            disabled={expenses.length === 0}
+            className="icon-btn"
+            aria-label="Back"
+            onClick={() =>
+              location.state?.settings ? navigate(-1) : navigate('/settings', { replace: true })
+            }
           >
-            Download
+            <ChevronLeft />
           </button>
-        </div>
-      </div>
-      */}
-
-      {confirmState && (
-        <div className="modal-overlay" onClick={() => setConfirmState(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="confirm-header">
-              <AlertTriangle size={24} className="confirm-warn-icon" />
-              <h2>Import Backup</h2>
-            </div>
-            <div className="confirm-file-info">
-              <FileText size={16} />
-              <span>{confirmState.file.name}</span>
-            </div>
-            <p className="confirm-detail">
-              This backup contains <strong>{confirmState.expenseCount} expenses</strong> and <strong>{confirmState.categoryCount} categories</strong>.
-            </p>
-            <p className="confirm-question">How would you like to import?</p>
-
-            <button
-              className="btn-import-option"
-              onClick={() => handleConfirmImport('merge')}
-            >
-              <div>
-                <p className="import-option-title">Merge with existing</p>
-                <p className="import-option-desc">Keeps your current data and adds new entries from the backup</p>
-              </div>
-            </button>
-
-            <button
-              className="btn-import-option btn-import-danger"
-              onClick={() => handleConfirmImport('replace')}
-            >
-              <div>
-                <p className="import-option-title">Replace all data</p>
-                <p className="import-option-desc">Removes current data and restores entirely from the backup</p>
-              </div>
-            </button>
-
-            <button className="btn-cancel" onClick={() => setConfirmState(null)}>
-              Cancel
-            </button>
+        )}
+        <h1>{titles[tab] || 'Settings'}</h1>
+        {!tab && mode !== 'off' && (
+          <button className="btn-secondary" onClick={lock}>
+            Lock now
+          </button>
+        )}
+      </header>
+      {!tab && (
+        <>
+          <div className="trust">
+            <ShieldCheck />
+            <span>
+              {mode === 'encrypted' ? 'Encrypted on this device' : 'Stored on this device'}
+              <small>No automatic cloud sync</small>
+            </span>
           </div>
-        </div>
+          <h3>Privacy &amp; security</h3>
+          <div className="rows">
+            <Row to="protection" icon={LockKeyhole} detail={modes[mode]} />
+            <Row to="privacy" icon={ShieldCheck} />
+          </div>
+          <h3>Backup &amp; restore</h3>
+          <div className="rows">
+            <Row to="backup" icon={Download} detail={last} />
+            <Row to="restore" icon={Upload} />
+            <Row
+              to="reminders"
+              icon={Bell}
+              detail={prefs.reminder ? 'Every ' + prefs.reminder + ' days' : 'Off'}
+            />
+          </div>
+          <h3>Data management</h3>
+          <div className="rows">
+            <Row to="storage" icon={HardDrive} />
+            <Row to="delete" icon={Trash2} />
+          </div>
+          <small>SpendWise v1.0.0</small>
+        </>
       )}
-
-      {status && (
-        <div className={`toast ${status.type}`}>
-          <p>{status.message}</p>
-        </div>
+      {tab === 'protection' && <Protection />}
+      {tab === 'privacy' && <Privacy />}
+      {tab === 'storage' && <Storage />}
+      {tab === 'backup' && <Backup />}
+      {tab === 'delete' && <Delete />}
+      {tab === 'restore' && <RestoreSettings />}
+      {tab === 'reminders' && (
+        <>
+          <p>{last}</p>
+          <label>
+            Remind me in the app
+            <select
+              value={prefs.reminder}
+              onChange={(e) => preferences({ reminder: Number(e.target.value), snooze: 0 })}
+            >
+              <option value="7">Weekly</option>
+              <option value="15">Every 15 days</option>
+              <option value="30">Monthly</option>
+              <option value="0">Never</option>
+            </select>
+          </label>
+          <p>
+            After your first week, reminders appear on Home when you have expenses. No push notifications
+            or automatic exports.
+          </p>
+        </>
       )}
     </div>
   );

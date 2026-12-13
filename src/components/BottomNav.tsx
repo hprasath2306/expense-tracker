@@ -14,11 +14,15 @@ export default function BottomNav({ onAddClick }: { onAddClick: () => void }) {
 
   function handleNav(to: string) {
     if (location.pathname === to) return;
-    // Home pushes normally so it stays as the base entry;
-    // other tabs replace so back always returns to Home then exits.
-    navigate(to, { replace: to !== '/' });
+    if (to === '/' && location.state?.fromHome) navigate(-1);
+    else
+      navigate(to, {
+        replace: location.pathname !== '/',
+        state: { fromHome: location.pathname === '/' || location.state?.fromHome },
+      });
   }
 
+  if (location.pathname.startsWith('/settings/')) return null;
   return (
     <nav className="bottom-nav">
       <div className="bottom-nav-inner">
@@ -33,9 +37,11 @@ export default function BottomNav({ onAddClick }: { onAddClick: () => void }) {
           </button>
         ))}
       </div>
-      <button className="fab" onClick={onAddClick} aria-label="Add expense">
-        <Plus size={24} />
-      </button>
+      {location.pathname !== '/settings' && (
+        <button className="fab" onClick={onAddClick} aria-label="Add expense">
+          <Plus size={24} />
+        </button>
+      )}
     </nav>
   );
 }
