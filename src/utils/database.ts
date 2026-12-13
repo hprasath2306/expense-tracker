@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import { DEFAULT_CATEGORIES, STORAGE_KEYS } from './constants';
 import { check, validate, type Ledger } from './storage';
 import { derive, open, random, seal, type Box } from './crypto';
+import { disconnectDrive } from './drive';
 
 export type Mode = 'off' | 'pin' | 'encrypted';
 export interface Prefs {
@@ -141,6 +142,7 @@ export async function rawCopy() {
   return { vault: await current(), legacy: legacy() };
 }
 export async function reset(old?: Entry) {
+  await disconnectDrive();
   const raw = legacy();
   await commit(old);
   cleanup(raw);
@@ -148,6 +150,7 @@ export async function reset(old?: Entry) {
 }
 export async function recover(copy: Awaited<ReturnType<typeof rawCopy>>, next?: Entry) {
   check(JSON.stringify(copy) === JSON.stringify(await rawCopy()), 'Data changed. Reload first.');
+  await disconnectDrive();
   await commit(copy.vault, next);
   cleanup(copy.legacy);
   localStorage.removeItem('expense-tracker-theme');

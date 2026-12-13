@@ -10,6 +10,7 @@ import CategoriesPage from './pages/CategoriesPage';
 import SettingsPage from './pages/SettingsPage';
 import { commit, load, prepare, reset, latest, type Session, type Entry } from './utils/database';
 import { Gate } from './pages/Gate';
+import { snapshot } from './utils/drive';
 
 import AnalyticsPage from './pages/AnalyticsPage';
 import { iso, period, type Period } from './utils/period';
@@ -107,6 +108,11 @@ function Workspace({ session, set }: { session: Session; set: (s: Session) => vo
   const writing = useRef(false);
   const { entry, data } = session;
   const { prefs, mode } = entry;
+  useEffect(() => {
+    void snapshot(session).catch(() =>
+      report('Records saved locally. Check Google Drive backup in Settings.'),
+    );
+  }, [session]);
   const hiddenAt = useRef<number | null>(null);
   useLayoutEffect(() => {
     let timer: number | undefined;
@@ -216,17 +222,30 @@ function Workspace({ session, set }: { session: Session; set: (s: Session) => vo
         ...data,
         expenses: [{ ...e, id: v4(), createdAt: new Date().toISOString() }, ...data.expenses],
       }),
-    updateExpense: (e) => save({ ...data, expenses: data.expenses.map((x) => (x.id === e.id ? e : x)) }),
+    updateExpense: (e) =>
+      save({
+        ...data,
+        expenses: data.expenses.map((x) => (x.id === e.id ? e : x)),
+      }),
     deleteExpense: async (id) => {
-      const ok = await save({ ...data, expenses: data.expenses.filter((e) => e.id !== id) });
+      const ok = await save({
+        ...data,
+        expenses: data.expenses.filter((e) => e.id !== id),
+      });
       const index = data.expenses.findIndex((e) => e.id === id);
       if (ok && index >= 0) undo({ expense: data.expenses[index], index });
       return ok;
     },
     addCategory: (c) =>
-      save({ ...data, categories: [...data.categories, { ...c, id: v4(), isDefault: false }] }),
+      save({
+        ...data,
+        categories: [...data.categories, { ...c, id: v4(), isDefault: false }],
+      }),
     updateCategory: (c) =>
-      save({ ...data, categories: data.categories.map((x) => (x.id === c.id ? c : x)) }),
+      save({
+        ...data,
+        categories: data.categories.map((x) => (x.id === c.id ? c : x)),
+      }),
     deleteCategory: (id) => save({ ...data, categories: data.categories.filter((x) => x.id !== id) }),
   };
   return (

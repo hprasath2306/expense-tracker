@@ -23,7 +23,7 @@ try {
   const context = await browser.newContext({ isMobile: true, viewport: { width: 375, height: 740 } });
   const editing = await context.newPage();
   await editing.goto(url);
-  await editing.getByText('Continue without an app lock').click();
+  await editing.getByText('Get started').click();
   await editing.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await editing.reload();
   await editing.locator('.fab').click();

@@ -1,4 +1,5 @@
 import { isValid, parseISO } from 'date-fns';
+import { android, drive } from './android';
 import type { Expense, Category, MonthlyBudget } from '../types';
 
 export interface Ledger {
@@ -6,7 +7,11 @@ export interface Ledger {
   categories: Category[];
   budgets: MonthlyBudget[];
 }
-export type Backup = Ledger & { app: 'spendwise'; version: 1; exportedAt: string };
+export type Backup = Ledger & {
+  app: 'spendwise';
+  version: 1;
+  exportedAt: string;
+};
 export function check(ok: unknown, message = 'Invalid or damaged SpendWise data.'): asserts ok {
   if (!ok) throw new Error(message);
 }
@@ -108,12 +113,16 @@ export function readBackup(b: Backup) {
   };
 }
 export function download(value: unknown, extension: string) {
+  const name = 'SpendWise-' + new Date().toISOString().slice(0, 10) + '.' + extension;
+  if (android) {
+    return drive.saveFile({ name, contents: JSON.stringify(value) });
+  }
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(value)], { type: 'application/octet-stream' }),
   );
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'SpendWise-' + new Date().toISOString().slice(0, 10) + '.' + extension;
+  a.download = name;
   document.body.append(a);
   a.click();
   a.remove();

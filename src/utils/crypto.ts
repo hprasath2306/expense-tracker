@@ -14,7 +14,11 @@ export function random(size = 16) {
   return encode(crypto.getRandomValues(new Uint8Array(size)).buffer);
 }
 // Version 1 parameters are shared by protected ledgers, PIN checks and portable backups.
-export async function derive(password: string, salt: string) {
+export async function derive(
+  password: string,
+  salt: string,
+  usage: KeyUsage[] = ['encrypt', 'decrypt'],
+) {
   check(crypto.subtle, 'Encryption requires HTTPS or localhost.');
   check(typeof salt === 'string' && decode(salt).length === 16);
   const base = await crypto.subtle.importKey('raw', utf.encode(password), 'PBKDF2', false, [
@@ -25,14 +29,18 @@ export async function derive(password: string, salt: string) {
     base,
     { name: 'AES-GCM', length: 256 },
     false,
-    ['encrypt', 'decrypt'],
+    usage,
   );
 }
 export type Box = { salt: string; iv: string; ciphertext: string };
 type Purpose = 'backup' | 'ledger' | 'pin';
 function params(iv: string, purpose: Purpose) {
   check(typeof iv === 'string' && decode(iv).length === 12);
-  return { name: 'AES-GCM', iv: decode(iv), additionalData: utf.encode('SpendWise/v1/' + purpose) };
+  return {
+    name: 'AES-GCM',
+    iv: decode(iv),
+    additionalData: utf.encode('SpendWise/v1/' + purpose),
+  };
 }
 export async function seal(data: unknown, key: CryptoKey, salt: string, purpose: Purpose): Promise<Box> {
   const iv = random(12);

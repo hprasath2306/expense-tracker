@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { check } from '../utils/storage';
+import { android } from '../utils/android';
 export function Secret({
   label,
   value,
@@ -37,11 +38,13 @@ export function Task({
   label,
   run,
   danger = false,
+  secondary = false,
   children,
 }: {
   label: string;
   run: () => Promise<unknown>;
   danger?: boolean;
+  secondary?: boolean;
   children?: ReactNode;
 }) {
   const [busy, setBusy] = useState(false),
@@ -64,7 +67,10 @@ export function Task({
     >
       {children}
       {error && <p role="alert">{error}</p>}
-      <button className={'btn-primary ' + (danger ? 'destructive' : '')} disabled={busy}>
+      <button
+        className={secondary ? 'btn-secondary' : danger ? 'btn-primary destructive' : 'btn-primary'}
+        disabled={busy}
+      >
         {busy ? 'Working...' : label}
       </button>
     </form>
@@ -75,21 +81,28 @@ export function Privacy() {
     <section className="stack">
       <h2>Where are my expenses saved?</h2>
       <p>
-        SpendWise saves your records in this browser on this device. It does not send them to us. You can
-        use the app offline after the first download.
+        SpendWise saves your records on this device. It does not send them to us. You can use the app
+        offline.
       </p>
+      {android && (
+        <p>
+          Google Drive backup is optional. When enabled, SpendWise encrypts your records here and sends
+          the encrypted files to your Drive. Google can see file names, sizes and upload times. Deleting
+          local data stops backups and leaves files already in Drive.
+        </p>
+      )}
       <details>
         <summary>Who can see my expenses?</summary>
         <p>
-          Anyone who can open the unlocked app can see them. A PIN locks the screen. An app password also
-          makes the records saved on this device unreadable without the password.
+          Anyone who can open SpendWise on your device can see your records. Use your device screen lock
+          to keep them private.
         </p>
       </details>
       <details>
         <summary>Why does a backup need its own password?</summary>
         <p>
-          A backup is a separate file you can take to another phone. Your app lock stays on this device.
-          Use the password you chose when saving the file to open it later.
+          A backup is a separate file you can take to another phone. Use the password you chose when
+          saving the file to open it later.
         </p>
         <p>
           Anyone can read a backup saved without a password. If you choose a cloud folder, the folder may
@@ -107,7 +120,7 @@ export function Privacy() {
         <summary>Can my records disappear?</summary>
         <p>
           Clearing browser data or using private browsing can erase your records. Save a backup
-          regularly, even if you use an app lock.
+          regularly.
         </p>
       </details>
     </section>

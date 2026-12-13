@@ -1,4 +1,4 @@
-# SpendWise 1.1 privacy and recovery
+# SpendWise 1.2 privacy and recovery
 
 ## Before updating
 
@@ -6,11 +6,11 @@ Use the existing Export option, verify the file is saved, and keep it private. O
 
 ## How records move
 
-SpendWise reads legacy expenses, categories and budgets from localStorage. After validating the records it writes a single snapshot to IndexedDB, reads it back and compares it with the source before removing matching legacy keys. Existing users start with protection off. Enable enhanced privacy through Settings > App lock & encryption. New users can choose it before creating a record.
+SpendWise reads legacy expenses, categories and budgets from localStorage. After validating the records it writes a single snapshot to IndexedDB, reads it back and compares it with the source before removing matching legacy keys. Existing users start with protection off. Existing protected records still require their original password or PIN. New installations rely on device access controls. New users can choose it before creating a record.
 
 The database uses a revision check to reject stale writes. Each save replaces the whole snapshot in a transaction. Large histories require more memory and processing per edit. If loading fails, try again after closing other tabs. Export recovery data before resetting. A recovery file contains raw local state for manual recovery and is not a normal import file. It may include readable records. Storage failures can prevent even recovery export.
 
-## Protection choices
+## Existing protection modes
 
 - Off keeps records readable in IndexedDB.
 - PIN adds a six-digit interface lock and progressively delays retries in the current page. The records remain readable in storage.

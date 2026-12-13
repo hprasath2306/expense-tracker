@@ -1,3 +1,4 @@
+import { ChevronDown, HardDrive, Cloud } from 'lucide-react';
 import { ask } from '../utils/confirm';
 import { confirmSecret } from '../utils/storage';
 import { useState } from 'react';
@@ -5,6 +6,8 @@ import { useApp } from '../context/AppContext';
 import { check, download, merge, readBackup, type Ledger } from '../utils/storage';
 import { decryptBackup, encryptBackup } from '../utils/crypto';
 import { Task, Secret } from '../components/Privacy';
+import { android } from '../utils/drive';
+import DriveBackup from '../components/DriveBackup';
 
 export function Counts({ data }: { data: Ledger }) {
   return (
@@ -24,6 +27,41 @@ export function Counts({ data }: { data: Ledger }) {
   );
 }
 export function Backup() {
+  const [open, select] = useState<'local' | 'drive'>();
+  if (!android) return <LocalBackup />;
+  return (
+    <div className="backup-options">
+      {(['local', 'drive'] as const).map((id) => {
+        const local = id === 'local',
+          expanded = id === open;
+        const Icon = local ? HardDrive : Cloud;
+        return (
+          <section key={id}>
+            <h2>
+              <button
+                className="backup-toggle"
+                aria-expanded={expanded}
+                aria-controls={'backup-' + id}
+                onClick={() => select(expanded ? undefined : id)}
+              >
+                <Icon size={21} />
+                <span>
+                  {local ? 'Local backup' : 'Google Drive backup'}
+                  <small>{local ? 'Save a file yourself' : 'Back up automatically each day'}</small>
+                </span>
+                <ChevronDown size={19} />
+              </button>
+            </h2>
+            <div id={'backup-' + id} hidden={!expanded}>
+              {expanded && <div className="stack">{local ? <LocalBackup /> : <DriveBackup />}</div>}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+function LocalBackup() {
   const { session, preferences } = useApp();
   const [plain, toggle] = useState(false),
     [password, set] = useState(''),
@@ -31,7 +69,7 @@ export function Backup() {
     [done, finish] = useState(false);
   return (
     <>
-      <p>A backup is a copy of your records. Save it somewhere you can reach if you lose this phone.</p>
+      <p>Save a copy of your records somewhere you can reach if you lose this phone.</p>
       <Counts data={session.data} />
       <Task
         label="Download backup"
@@ -43,7 +81,7 @@ export function Backup() {
             version: 1,
             exportedAt: new Date().toISOString(),
           };
-          download(plain ? b : await encryptBackup(b, password), plain ? 'json' : 'spendwise');
+          await download(plain ? b : await encryptBackup(b, password), plain ? 'json' : 'spendwise');
           set('');
           repeat('');
           finish(true);
@@ -70,8 +108,8 @@ export function Backup() {
         ) : (
           <>
             <p>
-              Your app lock stays on this device. Choose a separate password of at least 12 characters
-              for the file. You will need it to restore this backup.
+              Choose a password of at least 12 characters for the file. You will need it to restore this
+              backup.
             </p>
             <Secret label="Backup password" value={password} set={set} />
             <Secret label="Confirm backup password" value={again} set={repeat} />
@@ -93,7 +131,7 @@ export function Restore({
   recovery = false,
 }: {
   local?: Ledger;
-  restore: (data: Ledger, password: string) => Promise<void>;
+  restore: (data: Ledger) => Promise<void>;
   recovery?: boolean;
 }) {
   const [file, select] = useState<File>();
@@ -101,8 +139,7 @@ export function Restore({
     [encrypted, mark] = useState(false);
   const [preview, show] = useState<ReturnType<typeof readBackup>>();
   const [replace, choose] = useState(false);
-  const [secret, protect] = useState(''),
-    [again, repeat] = useState('');
+
   const combined = preview && local ? merge(local, preview) : undefined;
   const dates = preview?.expenses.map((x) => x.date).sort();
   return (
@@ -188,26 +225,19 @@ export function Restore({
           <Task
             label="Restore data"
             run={async () => {
-              if (!local && (encrypted || secret || again)) confirmSecret(secret, again);
               if (
                 (replace || recovery) &&
                 !(await ask('Replace all records on this device with the backup?', 'Replace records'))
               )
                 return;
-              await restore(combined && !replace ? combined.data : preview, secret);
+              await restore(combined && !replace ? combined.data : preview);
             }}
           >
             {!local && (
-              <>
-                <p>
-                  {encrypted
-                    ? 'Choose a new app password to protect your records on this device. This will not change your backup password.'
-                    : 'To lock the app, choose a password. Leave both fields empty to open the app without a password.'}{' '}
-                  Use at least 12 characters and keep it safe.
-                </p>
-                <Secret label="New app password" value={secret} set={protect} />
-                <Secret label="Confirm app password" value={again} set={repeat} />
-              </>
+              <p>
+                The backup password protects the file. Anyone with access to this device can open the
+                restored records.
+              </p>
             )}
           </Task>
         </>

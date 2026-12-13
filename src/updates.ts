@@ -1,5 +1,6 @@
 // Keep the cached app usable while Workbox downloads the next release.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+import { Capacitor } from '@capacitor/core';
+if (import.meta.env.PROD && !Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
   const workers = navigator.serviceWorker;
   const returning = Boolean(workers.controller);
   if (returning) {

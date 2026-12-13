@@ -4,17 +4,17 @@ import {
   commit,
   fresh,
   latest,
-  prepare,
   rawCopy,
   recover,
   unlock,
   type Session,
   type Entry,
 } from '../utils/database';
-import { check, confirmSecret, download, type Ledger } from '../utils/storage';
+import { check, download, type Ledger } from '../utils/storage';
 
 import { DeleteCheck, Privacy, Secret, Task } from '../components/Privacy';
 import { Restore } from './Backup';
+import { android } from '../utils/android';
 
 export function Gate({
   entry,
@@ -47,12 +47,9 @@ export function Gate({
     view(to);
     set('');
   }
-  async function start(data?: Ledger, password = '') {
+  async function start(data?: Ledger) {
     const first = fresh(data);
-    const s = await unlock(first, '');
-    const next = password
-      ? await prepare(s, s.data, first.prefs, { mode: 'encrypted', secret: password })
-      : s;
+    const next = await unlock(first, '');
     if (copy) await recover(copy, next.entry);
     else await commit(undefined, next.entry);
     changed();
@@ -68,9 +65,7 @@ export function Gate({
         </button>
       )}
       <div className="emblem">{entry ? <KeyRound /> : <ShieldCheck />}</div>
-      {page === 'secure' ? (
-        <Setup start={start} />
-      ) : page === 'privacy' ? (
+      {page === 'privacy' ? (
         <Privacy />
       ) : page === 'restore' ? (
         <>
@@ -164,19 +159,21 @@ export function Gate({
             Your device.
           </h2>
           <p>
-            <HardDrive /> Your records stay in this browser. No account or automatic cloud sync.
+            <HardDrive />{' '}
+            {android
+              ? 'Records stay on this device. Encrypted Google Drive backups are optional.'
+              : 'Your records stay in this browser. No account or automatic cloud sync.'}
           </p>
           <p>
-            <WifiOff /> Track expenses offline after the first download.
+            <WifiOff />{' '}
+            {android
+              ? 'Track expenses offline. Moving from another phone? Restore your backup below.'
+              : 'Track expenses offline after the first download.'}
           </p>
           <p>
-            <ShieldCheck /> Set an app password now or later in Settings. Keep a backup in case you lose
-            this phone.
+            <ShieldCheck /> Keep a backup somewhere safe in case you lose this phone.
           </p>
-          <button className="btn-primary" onClick={() => go('secure')}>
-            Set an app password
-          </button>
-          <Task label="Continue without an app lock" run={() => start()} />
+          <Task label="Get started" run={() => start()} />
           <button className="btn-secondary" onClick={() => go('restore')}>
             Restore from backup
           </button>
@@ -186,29 +183,5 @@ export function Gate({
         </>
       )}
     </main>
-  );
-}
-
-function Setup({ start }: { start: (data?: Ledger, password?: string) => Promise<void> }) {
-  const [password, set] = useState(''),
-    [again, repeat] = useState('');
-  return (
-    <>
-      <h1>App password</h1>
-      <p>
-        Your password opens SpendWise and protects your saved expenses. Use a unique password of at least
-        12 characters. SpendWise cannot recover it. Keep a separate encrypted backup.
-      </p>
-      <Task
-        label="Save app password"
-        run={async () => {
-          confirmSecret(password, again);
-          await start(undefined, password);
-        }}
-      >
-        <Secret label="New app password" value={password} set={set} />
-        <Secret label="Confirm app password" value={again} set={repeat} />
-      </Task>
-    </>
   );
 }

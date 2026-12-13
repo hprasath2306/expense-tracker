@@ -212,7 +212,7 @@ test('hidden amounts and appearance persist across tabs and reload', async ({ pa
 
 test('empty first launch, create and rename category, cancel an edit', async ({ page: p }) => {
   await p.goto('/');
-  await click(p, 'Continue without an app lock');
+  await click(p, 'Get started');
   await expect(p.getByText('No expenses here yet')).toBeVisible();
   await click(p, 'Categories');
   await click(p, 'Add');

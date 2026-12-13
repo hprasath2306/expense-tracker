@@ -1,5 +1,9 @@
 # Dependencies
 node_modules/
+*.keystore
+*.jks
+google-services.json
+client_secret*.json
 
 # Build output
 dist/

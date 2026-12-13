@@ -789,6 +789,41 @@ body:has(.modal-overlay) {
 .settings footer a {
   font-size: 0.88rem;
 }
+.backup-options section {
+  border-bottom: 1px solid var(--border);
+}
+.backup-options .stack {
+  padding: 6px 0 18px;
+}
+.backup-options .drive-backup {
+  padding: 0;
+}
+.backup-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 14px;
+  padding: 18px 0;
+  font-weight: 600;
+  font-size: 1rem;
+}
+.backup-toggle span {
+  flex: 1;
+}
+.backup-toggle svg {
+  color: var(--brand);
+  flex: none;
+}
+.backup-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.backup-toggle small {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
 .panel .setting small {
   font-weight: 400;
 }

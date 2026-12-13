@@ -13,6 +13,8 @@ export default defineConfig({
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
+        navigateFallbackDenylist: [/^\/download(?:\/|$)/],
+        globIgnores: ['download/**'],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,json}'],
       },
     }),

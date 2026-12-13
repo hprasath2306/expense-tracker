@@ -5,8 +5,41 @@ const local = 'local test phrase 123',
 const click = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).click();
 async function start(p: Page) {
   await p.goto('/');
-  await click(p, 'Continue without an app lock');
+  await click(p, 'Get started');
   await expect(p.locator('.fab')).toBeVisible();
+}
+// Earlier installations must still unlock without exposing setup to new users.
+async function legacyLock(p: Page, mode: 'pin' | 'encrypted', password: string) {
+  const entry = JSON.parse(await stored(p));
+  const { random, derive, seal } = await import('../src/utils/crypto');
+  const salt = random();
+  entry.mode = mode;
+  entry.prefs.timeout = 0;
+  entry.box = await seal(
+    mode === 'pin' ? 'verified' : entry.plain,
+    await derive(password, salt),
+    salt,
+    mode === 'pin' ? 'pin' : 'ledger',
+  );
+  if (mode === 'encrypted') delete entry.plain;
+  await p.evaluate(
+    (value) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('SpendWise');
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction('vault', 'readwrite');
+          tx.objectStore('vault').put(value, 'current');
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onabort = () => reject(tx.error);
+        };
+      }),
+    entry,
+  );
+  await p.reload();
 }
 async function add(p: Page) {
   await p.locator('.fab').click();
@@ -63,24 +96,18 @@ test('offline add, local assets, category and modal Back', async ({ page: p, con
 test('encrypted ledger and portable backup, unlock and reset', async ({ page: p, browser }) => {
   await start(p);
   await add(p);
-  await setting(p, 'protection');
-  await p.getByRole('link', { name: /Use a password/ }).click();
-  await p.getByLabel('New app password').fill(local);
-  await p.getByLabel('Confirm app password').fill(local);
-  await click(p, 'Save app password');
-  await expect(p.getByText('App password saved.')).toBeVisible();
+  await legacyLock(p, 'encrypted', local);
   const raw = await stored(p);
   expect(raw).not.toContain('Sample receipt');
   expect(raw).not.toContain(local);
   expect(JSON.parse(raw).box.ciphertext).toBeTruthy();
-  await click(p, 'Lock now');
+
   await p.getByLabel('App password', { exact: true }).fill('wrong');
   await click(p, 'Unlock');
   await expect(p.getByRole('alert')).toBeVisible();
   await p.getByLabel('App password', { exact: true }).fill(local);
   await click(p, 'Unlock');
-  await click(p, 'Back');
-  await p.locator('[href="/settings/backup"]').click();
+  await setting(p, 'backup');
   await p.getByLabel('Backup password', { exact: true }).fill(backup);
   await p.getByLabel('Confirm backup password').fill(backup);
   const downloaded = p.waitForEvent('download');
@@ -102,16 +129,15 @@ test('encrypted ledger and portable backup, unlock and reset', async ({ page: p,
   await expect(other.getByRole('alert')).toBeVisible();
   await other.getByLabel('Backup password').fill(backup);
   await click(other, 'Unlock backup');
-  await other.getByLabel('New app password').fill(local);
-  await other.getByLabel('Confirm app password').fill(local);
+  await expect(other.getByLabel('New app password')).toHaveCount(0);
   await click(other, 'Restore data');
   await expect(other.getByText('Sample receipt')).toBeVisible();
-  expect(await stored(other)).not.toContain('Sample receipt');
+  expect(JSON.parse(await stored(other)).plain.expenses[0].description).toBe('Sample receipt');
   await setting(other, 'delete');
-  await other.getByLabel('Current app password').fill(local);
+
   await other.getByLabel('Type DELETE to confirm').fill('DELETE');
   await click(other, 'Delete all data');
-  await expect(other.getByText('Continue without an app lock')).toBeVisible();
+  await expect(other.getByText('Get started')).toBeVisible();
   await other.close();
 });
 test('malformed legacy data survives a failed migration', async ({ page: p }) => {
@@ -171,14 +197,11 @@ test('large legacy ledger, invalid import and merge', async ({ page: p }) => {
 
 test('PIN and immediate background lock', async ({ page: p }) => {
   await start(p);
-  await setting(p, 'protection');
-  await p.getByRole('link', { name: /Use a PIN/ }).click();
-  await p.getByLabel('New PIN').fill('123456');
-  await p.getByLabel('Confirm PIN').fill('123456');
-  await click(p, 'Save PIN');
-  await expect(p.getByText('PIN saved.')).toBeVisible();
-  await p.locator('select').last().selectOption('0');
-  await expect.poll(async () => JSON.parse(await stored(p)).prefs.timeout).toBe(0);
+  await legacyLock(p, 'pin', '123456');
+  await p.getByLabel('Six-digit PIN').fill('123456');
+  await click(p, 'Unlock');
+  await expect(p.locator('.fab')).toBeVisible();
+  await click(p, 'Settings');
   await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await expect(p.getByText('SpendWise is locked')).toBeVisible();
   await p.goBack();
@@ -200,16 +223,13 @@ test('stale save preserves the form and newer data', async ({ page: p, context }
   await expect(other.locator('input[type=number]')).toHaveValue('823');
   expect(JSON.parse(await stored(other)).plain.expenses[0].amount).toBe(157.86);
 });
-test('first record can be encrypted from onboarding', async ({ page: p }) => {
-  await p.goto('/');
-  await click(p, 'Set an app password');
-  await p.getByLabel('New app password').fill(local);
-  await p.getByLabel('Confirm app password').fill(local);
-  await click(p, 'Save app password');
-  await add(p);
-  expect(await stored(p)).not.toContain('Sample receipt');
-  await p.reload();
-  await expect(p.getByText('SpendWise is locked')).toBeVisible();
+test('no lock setup on first launch, settings or the old route', async ({ page: p }) => {
+  await start(p);
+  await click(p, 'Settings');
+  await expect(p.locator('[href="/settings/protection"]')).toHaveCount(0);
+  await p.goto('/settings/protection');
+  await expect(p.getByRole('link',{name:/^Appearance/})).toBeVisible();
+  await expect(p.getByText(/app lock|app password|use a pin/i)).toHaveCount(0);
 });
 
 test('reminder snoozes and respects Never', async ({ page: p }) => {

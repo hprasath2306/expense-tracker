@@ -1,9 +1,9 @@
-import { useState, useMemo, useDeferredValue } from 'react';
+import { useState, useMemo, useDeferredValue, useEffect } from 'react';
+import { android, driveStatus } from '../utils/drive';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Search,
   CalendarDays,
-  LockKeyhole,
   ChevronLeft,
   ChevronRight,
   X,
@@ -37,6 +37,35 @@ function Reminder() {
   } = useApp();
   const [now] = useState(() => Date.now());
   const day = 86400000;
+  const [cloud, setCloud] = useState<Awaited<ReturnType<typeof driveStatus>>>();
+  useEffect(() => {
+    if (!android) return;
+    let active = true;
+    const check = () => {
+      if (!document.hidden)
+        void driveStatus()
+          .then((status) => {
+            if (active) setCloud(status);
+          })
+          .catch(() => {});
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, []);
+  if (cloud?.enabled) {
+    if (!cloud.error && (cloud.uploaded === cloud.revision || now - cloud.last < day * 2)) return null;
+    return (
+      <aside className="remind panel">
+        <h3>Google Drive backup</h3>
+        <p>{cloud.error || 'Your latest changes are waiting for a verified upload.'}</p>
+        <Link to="/settings/backup">Check backup</Link>
+      </aside>
+    );
+  }
   if (
     !expenses.length ||
     !prefs.reminder ||
@@ -68,19 +97,7 @@ function Reminder() {
 }
 const empty = { q: '', ids: [] as string[], min: '', max: '', sort: 'new' };
 export default function HomePage({ detail = false }: { detail?: boolean }) {
-  const {
-    session,
-    expenses,
-    categories,
-    hidden,
-    today,
-    span,
-    selectPeriod,
-    focus,
-    lock,
-    inspect,
-    create,
-  } = useApp();
+  const { expenses, categories, hidden, today, span, selectPeriod, focus, inspect, create } = useApp();
   const navigate = useNavigate();
   const [calendar, pick] = useState(false),
     [search, show] = useState(false),
@@ -165,11 +182,6 @@ export default function HomePage({ detail = false }: { detail?: boolean }) {
             }}
           >
             {search ? <X /> : <Search />}
-          </button>
-        )}
-        {!detail && session.entry.mode !== 'off' && (
-          <button className="tap" aria-label="Lock now" onClick={lock}>
-            <LockKeyhole />
           </button>
         )}
       </header>
