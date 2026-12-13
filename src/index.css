@@ -1264,8 +1264,7 @@ select {
 .remind {
   margin-bottom: 14px;
 }
-.panel .setting,
-.trust {
+.panel .setting {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1288,13 +1287,7 @@ select {
 .panel .warn {
   color: #b42318;
 }
-.trust {
-  background: #eef2ff;
-  border-radius: 16px;
-  padding: 18px;
-  color: #3730a3;
-  font-weight: 600;
-}
+
 .panel .destructive {
   background: #b42318;
 }
@@ -1340,4 +1333,118 @@ select {
 }
 .gate {
   padding-block: max(24px, env(safe-area-inset-top)) max(24px, var(--safe-bottom));
+}
+
+.settings .page-header .icon-btn {
+  width: 44px;
+  height: 44px;
+  color: var(--text);
+  background: white;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.settings .page-header h1 {
+  line-height: 1.25;
+}
+.settings section > h2,
+.settings h2 {
+  font-size: 18px;
+  line-height: 1.4;
+  letter-spacing: -0.3px;
+}
+.settings section:not(.stack) > h2 {
+  margin: 3px 0 9px 3px;
+  font-size: 16px;
+  color: #394662;
+}
+.settings .setting {
+  font-size: 16px;
+  gap: 10px;
+  line-height: 1.35;
+  padding: 12px 0;
+}
+.settings .setting small {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.settings .setting > svg {
+  color: #64748b;
+  flex-shrink: 0;
+}
+.setting .setting-symbol {
+  display: grid;
+  place-items: center;
+  background: #eef2ff;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 13px;
+}
+.setting[href$='delete'] .setting-symbol {
+  background: #fff1ef;
+}
+.settings footer {
+  display: grid;
+  text-align: center;
+  justify-items: center;
+  gap: 0;
+}
+.settings footer a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  font-weight: 500;
+  font-size: 15px;
+}
+.settings footer small {
+  font-weight: 400;
+  font-size: 13px;
+  margin: 0;
+}
+.settings p,
+.settings summary,
+.settings label,
+.settings .btn-primary,
+.settings .btn-secondary {
+  font-size: 16px;
+}
+.settings .guide {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #eef2ff;
+  color: #33416a;
+}
+.settings .switch-line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+}
+.settings .switch-line input {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+}
+.settings .btn-primary {
+  background: #4f46e5;
+}
+.settings .btn-primary.destructive {
+  background: #b42318;
+}
+.settings select {
+  white-space: normal;
+  text-overflow: ellipsis;
+}
+.settings .rows {
+  padding: 0 14px;
+}
+.settings .page-header .btn-secondary {
+  font-size: 14px;
+}
+.settings .setting:active {
+  background: #f8faff;
+}
+.settings [role='status'] svg {
+  vertical-align: middle;
 }

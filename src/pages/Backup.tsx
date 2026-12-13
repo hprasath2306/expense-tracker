@@ -8,8 +8,17 @@ import { Task, Secret } from '../components/Privacy';
 export function Counts({ data }: { data: Ledger }) {
   return (
     <p>
-      {data.expenses.length} expenses · {data.categories.length} categories · {data.budgets.length}{' '}
-      budgets
+      {[
+        data.expenses.length === 1 ? '1 expense' : data.expenses.length + ' expenses',
+        data.categories.length === 1 ? '1 category' : data.categories.length + ' categories',
+        data.budgets.length === 0
+          ? ''
+          : data.budgets.length === 1
+            ? '1 budget'
+            : data.budgets.length + ' budgets',
+      ]
+        .filter(Boolean)
+        .join(' \u00b7 ')}
     </p>
   );
 }
@@ -21,9 +30,10 @@ export function Backup() {
     [done, finish] = useState(false);
   return (
     <>
+      <p>A backup is a copy of your records. Save it somewhere you can reach if you lose this phone.</p>
       <Counts data={session.data} />
       <Task
-        label="Create backup"
+        label="Download backup"
         run={async () => {
           if (!plain) confirmSecret(password, again);
           const b = {
@@ -40,7 +50,7 @@ export function Backup() {
         }}
       >
         <label>
-          Backup format
+          Who can open the backup file?
           <select
             value={plain ? 'json' : 'protected'}
             onChange={(e) => {
@@ -48,17 +58,19 @@ export function Backup() {
               finish(false);
             }}
           >
-            <option value="protected">Encrypted · recommended</option>
-            <option value="json">Readable JSON</option>
+            <option value="protected">Only someone with the password</option>
+            <option value="json">Anyone with the file (JSON)</option>
           </select>
         </label>
         {plain ? (
-          <p className="warn">Anyone with this file can read your records.</p>
+          <p className="warn">
+            This file has no password. Anyone who gets a copy can read all your expenses.
+          </p>
         ) : (
           <>
             <p>
-              Choose a separate password of at least 12 characters. Save it somewhere safe. We cannot
-              recover it.
+              Your app lock stays on this device. Choose a separate password of at least 12 characters
+              for the file. You will need it to restore this backup.
             </p>
             <Secret label="Backup password" value={password} set={set} />
             <Secret label="Confirm backup password" value={again} set={repeat} />
@@ -66,7 +78,10 @@ export function Backup() {
         )}
       </Task>
       {done && (
-        <p role="status">Download requested. Check that the file was saved before clearing data.</p>
+        <p role="status">
+          Check your Downloads folder or the location you chose. Make sure the file is there before
+          deleting anything.
+        </p>
       )}
     </>
   );
@@ -112,7 +127,7 @@ export function Restore({
           }}
         >
           <label>
-            SpendWise backup
+            Choose your backup file
             <input
               type="file"
               accept=".json,.spendwise,application/json,application/octet-stream"
@@ -123,12 +138,19 @@ export function Restore({
               }}
             />
           </label>
-          {encrypted && <Secret label="Backup password" value={password} set={set} />}
+          {encrypted ? (
+            <>
+              <p>Enter the password you chose when you saved this file.</p>
+              <Secret label="Backup password" value={password} set={set} />
+            </>
+          ) : (
+            <p>You can check the contents before changing any records.</p>
+          )}
         </Task>
       ) : (
         <>
           <h2>Backup preview</h2>
-          <p>Exported {new Date(preview.exportedAt).toLocaleString()}</p>
+          <p>Saved on {new Date(preview.exportedAt).toLocaleString()}</p>
           <Counts data={preview} />
           {!!dates?.length && (
             <p>
@@ -138,26 +160,29 @@ export function Restore({
           {combined && local && (
             <>
               <label>
-                Restore method
+                What should happen to your current records?
                 <select
                   value={replace ? 'replace' : 'merge'}
                   onChange={(e) => choose(e.target.value === 'replace')}
                 >
-                  <option value="merge">Merge with existing</option>
-                  <option value="replace">Replace all records</option>
+                  <option value="merge">Keep my records and add new ones</option>
+                  <option value="replace">Replace everything with this backup</option>
                 </select>
               </label>
               {!replace && (
                 <p>
-                  {combined.data.expenses.length - local.expenses.length} new expenses.{' '}
-                  {combined.conflicts} conflicting records. Existing entries with matching IDs or budget
-                  months are kept.
+                  {combined.data.expenses.length - local.expenses.length} new expenses will be added.
+                  Your current records will stay as they are.{' '}
+                  {combined.conflicts > 0 &&
+                    'If an entry has changed, the copy on this device will be kept.'}
                 </p>
               )}
             </>
           )}
           {(replace || recovery) && (
-            <p className="warn">This replaces all current records. Save a backup first.</p>
+            <p className="warn">
+              This will erase your current records and put the contents of this file in their place.
+            </p>
           )}
           <Task
             label="Restore data"
@@ -172,12 +197,12 @@ export function Restore({
               <>
                 <p>
                   {encrypted
-                    ? 'Set a new local password to keep these records encrypted.'
-                    : 'Optional enhanced privacy. Leave both fields empty for unencrypted storage.'}{' '}
+                    ? 'Choose a new app password to protect your records on this device. This will not change your backup password.'
+                    : 'To lock the app, choose a password. Leave both fields empty to open the app without a password.'}{' '}
                   Use at least 12 characters and keep it safe.
                 </p>
-                <Secret label="New local password" value={secret} set={protect} />
-                <Secret label="Confirm local password" value={again} set={repeat} />
+                <Secret label="New app password" value={secret} set={protect} />
+                <Secret label="Confirm app password" value={again} set={repeat} />
               </>
             )}
           </Task>

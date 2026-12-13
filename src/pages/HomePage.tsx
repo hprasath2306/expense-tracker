@@ -93,10 +93,12 @@ export default function HomePage({ onEdit }: Props) {
           <h3>Keep your records safe</h3>
           <p>
             {prefs.last
-              ? 'Your last export was requested ' + Math.floor((now - prefs.last) / day) + ' days ago.'
+              ? 'Your last backup download started ' +
+                Math.floor((now - prefs.last) / day) +
+                ' days ago.'
               : 'Save a backup in case you lose this device.'}
           </p>
-          <Link to="/settings/backup">Create backup</Link>{' '}
+          <Link to="/settings/backup">Save a backup</Link>{' '}
           <button className="link" onClick={() => preferences({ snooze: Date.now() + day * 7 })}>
             Remind later
           </button>

@@ -141,12 +141,7 @@ export function Gate({
               }
             }}
           >
-            <Secret
-              label={pin ? 'Six-digit PIN' : 'Local password'}
-              pin={pin}
-              value={secret}
-              set={set}
-            />
+            <Secret label={pin ? 'Six-digit PIN' : 'App password'} pin={pin} value={secret} set={set} />
           </Task>
           <button
             className="link"
@@ -175,13 +170,13 @@ export function Gate({
             <WifiOff /> Track expenses offline after the first download.
           </p>
           <p>
-            <ShieldCheck /> Choose password encryption now or later in Settings. Keep a backup in case
-            you lose this phone.
+            <ShieldCheck /> Set an app password now or later in Settings. Keep a backup in case you lose
+            this phone.
           </p>
           <button className="btn-primary" onClick={() => go('secure')}>
-            Start with enhanced privacy
+            Set an app password
           </button>
-          <Task label="Continue without encryption" run={() => start()} />
+          <Task label="Continue without an app lock" run={() => start()} />
           <button className="btn-secondary" onClick={() => go('restore')}>
             Restore from backup
           </button>
@@ -199,20 +194,20 @@ function Setup({ start }: { start: (data?: Ledger, password?: string) => Promise
     [again, repeat] = useState('');
   return (
     <>
-      <h1>Enhanced privacy</h1>
+      <h1>App password</h1>
       <p>
-        Encrypt your records before the first expense. Use a unique password of at least 12 characters.
-        SpendWise cannot recover it. Keep a separate encrypted backup.
+        Your password opens SpendWise and protects your saved expenses. Use a unique password of at least
+        12 characters. SpendWise cannot recover it. Keep a separate encrypted backup.
       </p>
       <Task
-        label="Start encrypted"
+        label="Save app password"
         run={async () => {
           confirmSecret(password, again);
           await start(undefined, password);
         }}
       >
-        <Secret label="New local password" value={password} set={set} />
-        <Secret label="Confirm local password" value={again} set={repeat} />
+        <Secret label="New app password" value={password} set={set} />
+        <Secret label="Confirm app password" value={again} set={repeat} />
       </Task>
     </>
   );

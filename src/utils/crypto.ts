@@ -44,7 +44,13 @@ export async function open(box: Box, key: CryptoKey, purpose: Purpose) {
     const bytes = await crypto.subtle.decrypt(params(box.iv, purpose), key, decode(box.ciphertext));
     return JSON.parse(new TextDecoder().decode(bytes));
   } catch {
-    throw new Error('Incorrect code or password, or damaged data.');
+    throw new Error(
+      purpose === 'pin'
+        ? 'Check your PIN and try again.'
+        : purpose === 'backup'
+          ? 'Check your backup password. If it is correct, the file may be damaged.'
+          : 'Check your app password. If it is correct, the saved records may be damaged.',
+    );
   }
 }
 export async function encryptBackup(data: unknown, password: string) {

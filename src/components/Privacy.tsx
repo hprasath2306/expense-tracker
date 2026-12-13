@@ -73,39 +73,41 @@ export function Task({
 export function Privacy() {
   return (
     <section className="stack">
-      <h2>Your records stay here</h2>
+      <h2>Where are my expenses saved?</h2>
       <p>
-        SpendWise keeps expenses, categories and budgets in this browser on this device. No account,
-        advertising trackers or automatic financial uploads.
+        SpendWise saves your records in this browser on this device. It does not send them to us. You can
+        use the app offline after the first download.
       </p>
       <details>
-        <summary>What needs the internet?</summary>
+        <summary>Who can see my expenses?</summary>
         <p>
-          The browser downloads the app and checks for updates from its host. Once cached, you can track
-          expenses and use backups offline.
+          Anyone who can open the unlocked app can see them. A PIN locks the screen. An app password also
+          makes the records saved on this device unreadable without the password.
         </p>
       </details>
       <details>
-        <summary>Who can see my records?</summary>
+        <summary>Why does a backup need its own password?</summary>
         <p>
-          Anyone with access to the unlocked app can view them. A PIN hides the interface. Enhanced
-          privacy also encrypts saved records with a password. Preferences remain readable. Neither
-          protects an unlocked session or a compromised device.
+          A backup is a separate file you can take to another phone. Your app lock stays on this device.
+          Use the password you chose when saving the file to open it later.
+        </p>
+        <p>
+          Anyone can read a backup saved without a password. If you choose a cloud folder, the folder may
+          copy the file online.
         </p>
       </details>
       <details>
-        <summary>What if I clear site data or lose my phone?</summary>
+        <summary>What if I lose my phone?</summary>
         <p>
-          Clearing site data, private browsing or browser storage cleanup can remove records. Keep an
-          encrypted backup separately. SpendWise has no server copy and cannot recover lost passwords.
+          You can restore a backup on a new phone. Keep a copy somewhere other than this device. We
+          cannot recover your records or passwords for you.
         </p>
       </details>
       <details>
-        <summary>How do backups work?</summary>
+        <summary>Can my records disappear?</summary>
         <p>
-          Exports include expenses, categories and budgets. Choose where to save them. A cloud folder may
-          sync the file. Anyone with a JSON export can read it. Encrypted exports require the backup
-          password.
+          Clearing browser data or using private browsing can erase your records. Save a backup
+          regularly, even if you use an app lock.
         </p>
       </details>
     </section>
@@ -123,8 +125,8 @@ export function DeleteCheck({ run }: { run: () => Promise<void> }) {
       }}
     >
       <p>
-        This permanently removes local records, settings and locks. Exported files stay where you saved
-        them.
+        This permanently deletes your expenses, categories, budgets and settings from this device. Backup
+        files you saved elsewhere will stay there.
       </p>
       <label>
         Type DELETE to confirm

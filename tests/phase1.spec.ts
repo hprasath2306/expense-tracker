@@ -5,7 +5,7 @@ const local = 'local test phrase 123',
 const click = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).click();
 async function start(p: Page) {
   await p.goto('/');
-  await click(p, 'Continue without encryption');
+  await click(p, 'Continue without an app lock');
   await expect(p.locator('.fab')).toBeVisible();
 }
 async function add(p: Page) {
@@ -63,27 +63,27 @@ test('encrypted ledger and portable backup, unlock and reset', async ({ page: p,
   await start(p);
   await add(p);
   await setting(p, 'protection');
-  await p.locator('select').first().selectOption('encrypted');
-  await p.getByLabel('New local password').fill(local);
-  await p.getByLabel('Confirm local password').fill(local);
-  await click(p, 'Save protection');
-  await expect(p.getByText('Protection saved.')).toBeVisible();
+  await p.getByRole('link', { name: /Use a password/ }).click();
+  await p.getByLabel('New app password').fill(local);
+  await p.getByLabel('Confirm app password').fill(local);
+  await click(p, 'Save app password');
+  await expect(p.getByText('App password saved.')).toBeVisible();
   const raw = await stored(p);
   expect(raw).not.toContain('Sample receipt');
   expect(raw).not.toContain(local);
   expect(JSON.parse(raw).box.ciphertext).toBeTruthy();
   await click(p, 'Lock now');
-  await p.getByLabel('Local password', { exact: true }).fill('wrong');
+  await p.getByLabel('App password', { exact: true }).fill('wrong');
   await click(p, 'Unlock');
   await expect(p.getByRole('alert')).toBeVisible();
-  await p.getByLabel('Local password', { exact: true }).fill(local);
+  await p.getByLabel('App password', { exact: true }).fill(local);
   await click(p, 'Unlock');
   await click(p, 'Back');
   await p.locator('[href="/settings/backup"]').click();
   await p.getByLabel('Backup password', { exact: true }).fill(backup);
   await p.getByLabel('Confirm backup password').fill(backup);
   const downloaded = p.waitForEvent('download');
-  await click(p, 'Create backup');
+  await click(p, 'Download backup');
   const file = await downloaded;
   const path = await file.path();
   expect(await readFile(path, 'utf8')).not.toContain('Sample receipt');
@@ -101,16 +101,16 @@ test('encrypted ledger and portable backup, unlock and reset', async ({ page: p,
   await expect(other.getByRole('alert')).toBeVisible();
   await other.getByLabel('Backup password').fill(backup);
   await click(other, 'Unlock backup');
-  await other.getByLabel('New local password').fill(local);
-  await other.getByLabel('Confirm local password').fill(local);
+  await other.getByLabel('New app password').fill(local);
+  await other.getByLabel('Confirm app password').fill(local);
   await click(other, 'Restore data');
   await expect(other.getByText('Sample receipt')).toBeVisible();
   expect(await stored(other)).not.toContain('Sample receipt');
   await setting(other, 'delete');
-  await other.getByLabel('Current local password').fill(local);
+  await other.getByLabel('Current app password').fill(local);
   await other.getByLabel('Type DELETE to confirm').fill('DELETE');
   await click(other, 'Delete all data');
-  await expect(other.getByText('Continue without encryption')).toBeVisible();
+  await expect(other.getByText('Continue without an app lock')).toBeVisible();
   await other.close();
 });
 test('malformed legacy data survives a failed migration', async ({ page: p }) => {
@@ -171,11 +171,11 @@ test('large legacy ledger, invalid import and merge', async ({ page: p }) => {
 test('PIN and immediate background lock', async ({ page: p }) => {
   await start(p);
   await setting(p, 'protection');
-  await p.locator('select').first().selectOption('pin');
+  await p.getByRole('link', { name: /Use a PIN/ }).click();
   await p.getByLabel('New PIN').fill('123456');
   await p.getByLabel('Confirm PIN').fill('123456');
-  await click(p, 'Save protection');
-  await expect(p.getByText('Protection saved.')).toBeVisible();
+  await click(p, 'Save PIN');
+  await expect(p.getByText('PIN saved.')).toBeVisible();
   await p.locator('select').last().selectOption('0');
   await expect.poll(async () => JSON.parse(await stored(p)).prefs.timeout).toBe(0);
   await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
@@ -201,10 +201,10 @@ test('stale save preserves the form and newer data', async ({ page: p, context }
 });
 test('first record can be encrypted from onboarding', async ({ page: p }) => {
   await p.goto('/');
-  await click(p, 'Start with enhanced privacy');
-  await p.getByLabel('New local password').fill(local);
-  await p.getByLabel('Confirm local password').fill(local);
-  await click(p, 'Start encrypted');
+  await click(p, 'Set an app password');
+  await p.getByLabel('New app password').fill(local);
+  await p.getByLabel('Confirm app password').fill(local);
+  await click(p, 'Save app password');
   await add(p);
   expect(await stored(p)).not.toContain('Sample receipt');
   await p.reload();

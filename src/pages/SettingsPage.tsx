@@ -4,6 +4,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ShieldCheck,
   LockKeyhole,
+  KeyRound,
+  LockOpen,
   ChevronRight,
   ChevronLeft,
   Download,
@@ -18,120 +20,106 @@ import { unlock, type Mode } from '../utils/database';
 import { Privacy, Task, Secret, DeleteCheck } from '../components/Privacy';
 import { Backup, Restore, Counts } from './Backup';
 
-const modes = { off: 'Off', pin: 'PIN lock', encrypted: 'Enhanced privacy' };
+const modes = { off: 'Off', pin: '6-digit PIN', encrypted: 'App password' };
 const titles = {
-  protection: 'App lock & encryption',
-  privacy: 'Privacy information',
-  backup: 'Create backup',
-  restore: 'Restore backup',
+  protection: 'App lock',
+  privacy: 'How your data is kept',
+  backup: 'Save a backup',
+  restore: 'Restore from a backup',
   reminders: 'Backup reminders',
-  storage: 'Local storage',
+  storage: 'Device storage',
   delete: 'Delete all data',
 };
-function Row({
-  to,
-  icon: Icon,
-  detail,
-}: {
-  to: keyof typeof titles;
-  icon: LucideIcon;
-  detail?: string;
-}) {
+function Row({ to, icon: Icon, detail }: { to: keyof typeof titles; icon: LucideIcon; detail: string }) {
   return (
     <Link className="setting" to={'/settings/' + to} state={{ settings: true }}>
-      <Icon size={20} />
+      <span className="setting-symbol">
+        <Icon size={21} aria-hidden="true" />
+      </span>
       <span>
         {titles[to]}
-        {detail && <small>{detail}</small>}
+        <small>{detail}</small>
       </span>
-      <ChevronRight size={17} />
+      <ChevronRight size={18} aria-hidden="true" />
     </Link>
   );
 }
+
 function Protection() {
   const { session, save, preferences, lock } = useApp();
   const { mode, prefs } = session.entry;
-  const [choice, choose] = useState<Mode>(mode);
-  const [current, verify] = useState(''),
-    [secret, set] = useState(''),
-    [again, repeat] = useState('');
+  const navigate = useNavigate();
+  const location = useLocation();
+  const target = new URLSearchParams(location.search).get('set');
+  const choice = target === 'pin' || target === 'encrypted' || target === 'off' ? target : null;
   const [message, notify] = useState('');
-  const pin = choice === 'pin';
-  return (
-    <>
-      <p>Current protection · {modes[mode]}</p>
-      <Task
-        label="Save protection"
-        run={async () => {
-          notify('');
-          if (mode !== 'off') await unlock(session.entry, current);
-          if (choice !== 'off') confirmSecret(secret, again, pin);
-          if (
-            mode === 'encrypted' &&
-            choice !== 'encrypted' &&
-            !confirm('Your records will be stored without encryption. Continue?')
-          )
-            return;
+  function option(key: Mode, title: string, description: string, Icon: LucideIcon) {
+    return (
+      <Link className="setting" to={'?set=' + key} state={{ settings: true }} onClick={() => notify('')}>
+        <span className="setting-symbol">
+          <Icon size={21} />
+        </span>
+        <span>
+          {title}
+          <small>{description}</small>
+        </span>
+        <ChevronRight size={18} />
+      </Link>
+    );
+  }
+  if (choice && (choice !== 'off' || mode !== 'off'))
+    return (
+      <ChangeLock
+        key={choice}
+        choice={choice}
+        apply={async (secret) => {
           if (await save(session.data, prefs, { mode: choice, secret })) {
-            verify('');
-            set('');
-            repeat('');
-            notify('Protection saved.');
+            notify(
+              choice === 'off'
+                ? 'App lock turned off.'
+                : choice === 'pin'
+                  ? 'PIN saved.'
+                  : 'App password saved.',
+            );
+            if (location.state?.settings) navigate(-1);
+            else navigate('/settings/protection', { replace: true });
           }
         }}
-      >
-        <label>
-          Protection
-          <select
-            value={choice}
-            onChange={(e) => {
-              choose(e.target.value as Mode);
-              set('');
-              repeat('');
-              notify('');
-            }}
-          >
-            {Object.entries(modes).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-        {mode !== 'off' && (
-          <Secret
-            pin={mode === 'pin'}
-            label={mode === 'pin' ? 'Current PIN' : 'Current local password'}
-            value={current}
-            set={verify}
-          />
-        )}
-        {choice !== 'off' && (
-          <>
-            <p>
-              {pin
-                ? 'A six-digit PIN hides the app from casual view. Saved records remain unencrypted.'
-                : 'Encrypt expenses, budgets and categories on this device. Use a unique password of at least 12 characters. Preferences stay readable.'}
-            </p>
-            <p className="warn">
-              Keep an encrypted backup. If you forget this {pin ? 'PIN' : 'password'}, you will need to
-              reset the app or restore from a backup.
-            </p>
-            <Secret label={pin ? 'New PIN' : 'New local password'} pin={pin} value={secret} set={set} />
-            <Secret
-              label={pin ? 'Confirm PIN' : 'Confirm local password'}
-              pin={pin}
-              value={again}
-              set={repeat}
-            />
-          </>
-        )}
-      </Task>
+      />
+    );
+  return (
+    <>
       {message && <p role="status">{message}</p>}
+      <h2>
+        {mode === 'off'
+          ? 'How would you like to unlock SpendWise?'
+          : 'You use ' + (mode === 'pin' ? 'a PIN' : 'an app password')}
+      </h2>
+      <div className="rows">
+        {option(
+          'pin',
+          mode === 'pin' ? 'Change PIN' : mode === 'off' ? 'Use a PIN' : 'Switch to a PIN',
+          'Enter 6 digits to open SpendWise. A PIN only locks the app screen.',
+          KeyRound,
+        )}
+        {option(
+          'encrypted',
+          mode === 'encrypted'
+            ? 'Change app password'
+            : mode === 'off'
+              ? 'Use a password'
+              : 'Switch to a password',
+          'Lock the app and protect your saved expenses. Only your password can make them readable.',
+          LockKeyhole,
+        )}
+        {mode !== 'off' &&
+          option('off', 'Turn off app lock', 'Open SpendWise without a PIN or password.', LockOpen)}
+      </div>
+      {mode === 'off' && <p>App lock is currently off.</p>}
       {mode !== 'off' && (
         <>
           <label>
-            Lock after leaving app
+            Lock after I leave SpendWise
             <select
               value={prefs.timeout}
               onChange={(e) => preferences({ timeout: Number(e.target.value) })}
@@ -143,20 +131,96 @@ function Protection() {
               ))}
             </select>
           </label>
-          <label>
+          <label className="switch-line">
             <input
               type="checkbox"
               checked={prefs.hide}
               onChange={(e) => preferences({ hide: e.target.checked })}
-            />{' '}
-            Hide content in background
+            />
+            Hide expenses when I switch apps
           </label>
-          <p>Locking closes unsaved forms. Browser previews may still show snapshots.</p>
+          <p>
+            Save changes before leaving. Locking closes unfinished forms. Your phone may still show a
+            preview.
+          </p>
           <button className="btn-secondary" onClick={lock}>
             Lock now
           </button>
         </>
       )}
+      <p className="guide">
+        Your app lock works on this device only. A backup is a separate file with its own optional
+        password.
+      </p>
+    </>
+  );
+}
+function ChangeLock({ choice, apply }: { choice: Mode; apply: (value: string) => Promise<void> }) {
+  const { session } = useApp();
+  const { mode } = session.entry;
+  const [current, verify] = useState(''),
+    [secret, set] = useState(''),
+    [again, repeat] = useState('');
+  const pin = choice === 'pin';
+  const action = choice === 'off' ? 'Turn off app lock' : pin ? 'Save PIN' : 'Save app password';
+  return (
+    <>
+      <h2>
+        {choice === 'off'
+          ? 'Turn off app lock?'
+          : pin
+            ? 'Choose a 6-digit PIN'
+            : 'Choose an app password'}
+      </h2>
+      {mode === 'encrypted' && choice !== 'encrypted' && (
+        <p className="warn">
+          Your saved expenses will no longer be protected by your password.{' '}
+          {pin
+            ? 'The PIN will only lock the app screen.'
+            : 'Anyone who opens SpendWise can see your expenses.'}
+        </p>
+      )}
+      {mode === 'pin' && choice === 'off' && <p>Anyone who opens SpendWise can see your expenses.</p>}
+      <Task
+        label={action}
+        danger={choice === 'off'}
+        run={async () => {
+          if (mode !== 'off') await unlock(session.entry, current);
+          if (choice !== 'off') confirmSecret(secret, again, pin);
+          if (
+            mode === 'encrypted' &&
+            choice !== 'encrypted' &&
+            !confirm('Remove password protection from the records saved on this device?')
+          )
+            return;
+          await apply(secret);
+        }}
+      >
+        {mode !== 'off' && (
+          <Secret
+            pin={mode === 'pin'}
+            label={mode === 'pin' ? 'Current PIN' : 'Current app password'}
+            value={current}
+            set={verify}
+          />
+        )}
+        {choice !== 'off' && (
+          <>
+            {!pin && <p>Use at least 12 characters. A few words together can be easier to remember.</p>}
+            <Secret label={pin ? 'New PIN' : 'New app password'} pin={pin} value={secret} set={set} />
+            <Secret
+              label={pin ? 'Confirm PIN' : 'Confirm app password'}
+              pin={pin}
+              value={again}
+              set={repeat}
+            />
+            <p className="guide">
+              If you forget your {pin ? 'PIN' : 'app password'}, you will need a backup to get your
+              records back.
+            </p>
+          </>
+        )}
+      </Task>
     </>
   );
 }
@@ -184,20 +248,20 @@ function Storage() {
   return (
     <>
       <Counts data={session.data} />
-      {usage !== undefined && <p>About {Math.ceil(usage / 1024)} KB for this site</p>}
+      {usage !== undefined && <p>SpendWise uses about {Math.ceil(usage / 1024)} KB on this device.</p>}
       {status === 'checking' ? (
-        <p>Checking local data protection...</p>
+        <p>Checking storage settings...</p>
       ) : status === 'enabled' ? (
-        <p role="status">
-          <ShieldCheck size={18} aria-hidden="true" /> Local data protection enabled
-        </p>
+        <>
+          <p role="status">
+            <ShieldCheck size={18} aria-hidden="true" /> Local data protection enabled
+          </p>
+          <p>Your browser will keep your records when space runs low.</p>
+        </>
       ) : navigator.storage?.persist ? (
         <>
           <h2>Protect local data</h2>
-          <p>
-            Help prevent your browser from automatically removing your expense records when device
-            storage runs low.
-          </p>
+          <p>Ask your browser to keep your expenses when this device runs low on space.</p>
           {status === 'declined' && (
             <p role="alert">Your browser did not enable protection. Keep a backup of your records.</p>
           )}
@@ -212,7 +276,10 @@ function Storage() {
       ) : (
         <p>This browser does not offer local data protection.</p>
       )}
-      <p>Clearing site data can remove your records. Export a backup before changing devices.</p>
+      <p>
+        Clearing browser data can still erase your expenses. Save a backup before clearing data or
+        changing phones.
+      </p>
     </>
   );
 }
@@ -223,10 +290,12 @@ function Delete() {
   return (
     <>
       <Counts data={session.data} />
-      <Link to="/settings/backup">Create a backup first</Link>
+      <Link state={{ settings: true }} to="/settings/backup">
+        Save a backup first
+      </Link>
       {mode !== 'off' && (
         <Secret
-          label={mode === 'pin' ? 'Current PIN' : 'Current local password'}
+          label={mode === 'pin' ? 'Current PIN' : 'Current app password'}
           pin={mode === 'pin'}
           value={value}
           set={set}
@@ -267,11 +336,18 @@ export default function SettingsPage() {
     location = useLocation();
   const tab = location.pathname.split('/')[2] as keyof typeof titles;
   const last = prefs.last
-    ? 'Last export requested ' + new Date(prefs.last).toLocaleDateString()
-    : 'No export requested yet';
-
+    ? 'Last download started on ' +
+      new Date(prefs.last).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })
+    : 'Download a copy of your records';
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.key]);
   return (
-    <div className="page panel stack" key={tab}>
+    <div className="page panel stack settings" key={tab}>
       <header className="page-header">
         {tab && (
           <button
@@ -293,34 +369,39 @@ export default function SettingsPage() {
       </header>
       {!tab && (
         <>
-          <div className="trust">
-            <ShieldCheck />
-            <span>
-              {mode === 'encrypted' ? 'Encrypted on this device' : 'Stored on this device'}
-              <small>No automatic cloud sync</small>
-            </span>
-          </div>
-          <h3>Privacy &amp; security</h3>
           <div className="rows">
-            <Row to="protection" icon={LockKeyhole} detail={modes[mode]} />
-            <Row to="privacy" icon={ShieldCheck} />
-          </div>
-          <h3>Backup &amp; restore</h3>
-          <div className="rows">
-            <Row to="backup" icon={Download} detail={last} />
-            <Row to="restore" icon={Upload} />
             <Row
-              to="reminders"
-              icon={Bell}
-              detail={prefs.reminder ? 'Every ' + prefs.reminder + ' days' : 'Off'}
+              to="protection"
+              icon={LockKeyhole}
+              detail={mode === 'off' ? 'Off. Choose a PIN or password.' : modes[mode] + ' is on'}
             />
           </div>
-          <h3>Data management</h3>
-          <div className="rows">
-            <Row to="storage" icon={HardDrive} />
-            <Row to="delete" icon={Trash2} />
-          </div>
-          <small>SpendWise v1.0.0</small>
+          <section>
+            <h2>Backups</h2>
+            <div className="rows">
+              <Row to="backup" icon={Download} detail={last} />
+              <Row to="restore" icon={Upload} detail="Use a file you saved earlier" />
+              <Row
+                to="reminders"
+                icon={Bell}
+                detail={prefs.reminder ? 'Every ' + prefs.reminder + ' days' : 'Off'}
+              />
+            </div>
+          </section>
+          <section>
+            <h2>On this device</h2>
+            <div className="rows">
+              <Row to="storage" icon={HardDrive} detail="Check space and protect records" />
+              <Row to="delete" icon={Trash2} detail="Remove records from this device" />
+            </div>
+          </section>
+          <footer>
+            <Link to="/settings/privacy" state={{ settings: true }}>
+              <ShieldCheck size={17} />
+              How SpendWise handles your data
+            </Link>
+            <small>SpendWise v1.0.0</small>
+          </footer>
         </>
       )}
       {tab === 'protection' && <Protection />}
@@ -331,22 +412,26 @@ export default function SettingsPage() {
       {tab === 'restore' && <RestoreSettings />}
       {tab === 'reminders' && (
         <>
-          <p>{last}</p>
+          <p>
+            SpendWise can remind you on the Home screen to save a backup. You choose when to save the
+            file.
+          </p>
+          {prefs.last > 0 && <p>{last}</p>}
           <label>
-            Remind me in the app
+            How often should I see a reminder?
             <select
               value={prefs.reminder}
               onChange={(e) => preferences({ reminder: Number(e.target.value), snooze: 0 })}
             >
               <option value="7">Weekly</option>
               <option value="15">Every 15 days</option>
-              <option value="30">Monthly</option>
+              <option value="30">Every 30 days</option>
               <option value="0">Never</option>
             </select>
           </label>
           <p>
-            After your first week, reminders appear on Home when you have expenses. No push notifications
-            or automatic exports.
+            Your first reminder appears after a week if you have expenses. You will only see reminders
+            inside SpendWise.
           </p>
         </>
       )}
