@@ -18,6 +18,16 @@ export async function driveStatus() {
   };
 }
 
+// An unchanged ledger can have an old upload date and still be fully backed up.
+export function driveIsHealthy(status: Awaited<ReturnType<typeof driveStatus>>, now: number) {
+  return (
+    status.enabled &&
+    !status.error &&
+    status.last > 0 &&
+    (status.uploaded === status.revision || now - status.last < 2 * 86400000)
+  );
+}
+
 // Serialise changes so a slower encryption cannot replace a more recent snapshot.
 let pending = Promise.resolve();
 function enqueue(task: () => Promise<void>) {

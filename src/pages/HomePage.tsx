@@ -1,5 +1,5 @@
 import { useState, useMemo, useDeferredValue, useEffect } from 'react';
-import { android, driveStatus } from '../utils/drive';
+import { android, driveStatus, driveIsHealthy } from '../utils/drive';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -57,7 +57,7 @@ function Reminder() {
     };
   }, []);
   if (cloud?.enabled) {
-    if (!cloud.error && (cloud.uploaded === cloud.revision || now - cloud.last < day * 2)) return null;
+    if (driveIsHealthy(cloud, now)) return null;
     return (
       <aside className="remind panel">
         <h3>Google Drive backup</h3>

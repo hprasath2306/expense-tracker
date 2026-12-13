@@ -16,7 +16,7 @@ import { useApp } from '../context/AppContext';
 import { unlock } from '../utils/database';
 import { Privacy, Task, Secret, DeleteCheck } from '../components/Privacy';
 import { Backup, Restore, Counts } from './Backup';
-import { android } from '../utils/android';
+import { android, driveIsHealthy, driveStatus } from '../utils/drive';
 
 const titles = {
   appearance: 'Appearance',
@@ -153,7 +153,29 @@ export default function SettingsPage() {
   const navigate = useNavigate(),
     location = useLocation();
   const route = location.pathname.split('/')[2] as keyof typeof titles;
-  const tab = Object.hasOwn(titles, route) ? route : undefined;
+  const tab = Object.hasOwn(titles, route) && !(android && route === 'storage') ? route : undefined;
+  const [automatic, setAutomatic] = useState(false);
+  useEffect(() => {
+    if (!android || tab) return;
+    let active = true;
+    async function refresh() {
+      if (document.hidden) return;
+      try {
+        const status = await driveStatus();
+        if (active) setAutomatic(driveIsHealthy(status, Date.now()));
+      } catch {
+        if (active) setAutomatic(false);
+      }
+    }
+    void refresh();
+    document.addEventListener('visibilitychange', refresh);
+    const timer = window.setInterval(refresh, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [tab]);
   const last = prefs.last
     ? 'Last download started on ' +
       new Date(prefs.last).toLocaleDateString('en-GB', {
@@ -183,29 +205,42 @@ export default function SettingsPage() {
       </header>
       {!tab && (
         <>
-          <div className="rows">
-            <Row to="appearance" icon={Palette} detail="Theme, text size and amounts" />
-          </div>
+          <section>
+            <h2>Preferences</h2>
+            <div className="rows">
+              <Row to="appearance" icon={Palette} detail="Theme, text size and amounts" />
+            </div>
+          </section>
           <section>
             <h2>Backups</h2>
             <div className="rows">
               <Row
                 to="backup"
                 icon={Download}
-                detail={android ? 'Google Drive or a file on this device' : last}
+                detail={
+                  automatic
+                    ? 'Daily Google Drive backup is on'
+                    : android
+                      ? 'Google Drive or a file on this device'
+                      : last
+                }
               />
               <Row to="restore" icon={Upload} detail="Use a file you saved earlier" />
-              <Row
-                to="reminders"
-                icon={Bell}
-                detail={prefs.reminder ? 'Every ' + prefs.reminder + ' days' : 'Off'}
-              />
+              {!automatic && (
+                <Row
+                  to="reminders"
+                  icon={Bell}
+                  detail={prefs.reminder ? 'Every ' + prefs.reminder + ' days' : 'Off'}
+                />
+              )}
             </div>
           </section>
           <section>
-            <h2>On this device</h2>
+            <h2>{android ? 'Manage data' : 'On this device'}</h2>
             <div className="rows">
-              <Row to="storage" icon={HardDrive} detail="Check space and protect records" />
+              {!android && (
+                <Row to="storage" icon={HardDrive} detail="Check space and protect records" />
+              )}
               <Row to="delete" icon={Trash2} detail="Remove records from this device" />
             </div>
           </section>
@@ -214,7 +249,7 @@ export default function SettingsPage() {
               <ShieldCheck size={17} />
               How SpendWise handles your data
             </Link>
-            <small>SpendWise v1.2.0</small>
+            <small>SpendWise v1.2.1</small>
           </footer>
         </>
       )}

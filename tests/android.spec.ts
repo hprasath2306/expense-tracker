@@ -29,8 +29,8 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
             connected: !!localStorage.getItem('connected'),
             email: 'test@example.org',
             revision: localStorage.getItem('rev'),
-            last: localStorage.getItem('rev') ? 1 : 0,
-            error: '',
+            last: localStorage.getItem('rev') ? Date.now() : 0,
+            error: localStorage.getItem('driveError') || '',
           };
         },
       },
@@ -49,6 +49,8 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   };
   const settings = async () => {
     await button('Settings').click();
+    await expect(p.locator('[href="/settings/storage"]')).toHaveCount(0);
+    await expect(p.locator('[href="/settings/delete"]')).toBeVisible();
     await p.locator('[href="/settings/backup"]').click();
   };
   await add('Sample lunch');
@@ -83,6 +85,14 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   expect(initial).not.toContain('Sample lunch');
   expect(initial).not.toContain(secret);
   expect(await p.evaluate(() => localStorage.getItem('now'))).toBe('true');
+  const reminders = p.locator('[href="/settings/reminders"]');
+  await button('Back').click();
+  await expect(p.getByText('Daily Google Drive backup is on')).toBeVisible();
+  await expect(reminders).toHaveCount(0);
+  await p.evaluate(() => localStorage.setItem('driveError', 'Reconnect Google Drive'));
+  await p.reload();
+  await expect(reminders).toBeVisible();
+  await p.evaluate(() => localStorage.removeItem('driveError'));
   await p.goto('/');
   await add('Sample tea');
   await expect.poll(pending).not.toEqual(initial);
@@ -109,6 +119,8 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   await disconnect.click();
   await button('Disconnect').click();
   await expect(button('Connect Google Drive')).toBeVisible();
+  await button('Back').click();
+  await expect(reminders).toBeVisible();
   await p.goto('/');
   await add('After disconnect');
   expect(await pending()).toBe(copy);
