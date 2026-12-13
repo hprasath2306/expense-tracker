@@ -3,36 +3,61 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#171820" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="text-scale" content="scale" />
+    <meta
+      name="theme-color"
+      content="#171820"
+      media="(prefers-color-scheme: dark)"
+    />
+    <meta
+      name="theme-color"
+      content="#ffffff"
+      media="(prefers-color-scheme: light)"
+    />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="description" content="Track your daily expenses with beautiful analytics" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta
+      name="description"
+      content="Track your daily expenses with beautiful analytics"
+    />
     <link rel="apple-touch-icon" href="/icon-192.svg" />
     <link rel="manifest" href="/manifest.json" />
     <title>SpendWise - Expense Tracker</title>
     <style>
-      html:has(.splash),
-      .splash {
-        background: #4338ca;
-      }
-      .splash {
+      .startup {
+        background: #fff;
+        color: #555c75;
+        min-height: 100dvh;
         display: grid;
-        place-content: center;
-        height: 100dvh;
-        position: fixed;
-        inset: 0;
+        place-items: center;
+        font: 0.875rem system-ui;
       }
-      .splash img {
-        width: min(42vmin, 160px);
-        height: auto;
+      .startup span {
+        animation: show-status 0s 800ms backwards;
+      }
+      @keyframes show-status {
+        from {
+          opacity: 0;
+        }
+      }
+      @media (prefers-color-scheme: dark) {
+        .startup {
+          background: #171820;
+          color: #b6b9ce;
+        }
       }
     </style>
   </head>
   <body>
     <div id="root">
-      <div class="splash"><img src="/favicon.svg" alt="SpendWise" /></div>
+      <div class="startup" role="status"><span>Opening SpendWise…</span></div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

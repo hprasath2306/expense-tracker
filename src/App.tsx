@@ -60,8 +60,8 @@ export default function App() {
         changed={() => updates?.postMessage('reset')}
       />
     ) : (
-      <div className="splash">
-        <img src="/favicon.svg" alt="SpendWise" />
+      <div className="startup" role="status">
+        <span>Opening SpendWise…</span>
       </div>
     );
   return (

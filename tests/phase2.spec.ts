@@ -162,6 +162,22 @@ test('hide, restore and move a category without losing history', async ({ page: 
   await click(p, 'All expenses');
   await expect(p.locator('.record')).toHaveCount(example.length);
 });
+test('Normal text follows the browser default and fits narrow screens', async ({ page: p }) => {
+  await setup(p);
+  await expect(p.locator('meta[name="text-scale"]')).toHaveAttribute('content', 'scale');
+  await p.setViewportSize({ width: 320, height: 700 });
+  for (const size of [16, 20, 24]) {
+    // Simulate different browser defaults without overriding author styles.
+    await p.evaluate((px) => {
+      const style = document.createElement('style');
+      style.textContent = `@layer browser { html { font-size: ${px}px } }`;
+      document.head.append(style);
+    }, size);
+    await expect(p.locator('.record-name b').first()).toHaveCSS('font-size', size * 0.875 + 'px');
+    expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+});
+
 test('hidden amounts and appearance persist across tabs and reload', async ({ page: p }) => {
   await setup(p);
   await click(p, 'Hide amounts');

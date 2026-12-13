@@ -304,22 +304,39 @@ summary:focus-visible {
   flex: 1;
   min-width: 0;
 }
-/* Soften everyday labels without shrinking captions, inputs or touch targets. */
+/* Normal inherits the browser's text scale. Keep inputs and tap targets full size. */
+:root[data-size='normal'] .mast h1.brand {
+  font-size: 1.18rem;
+}
+:root[data-size='normal'] .summary-card strong {
+  font-size: 2rem;
+  font-weight: 600;
+}
+:root[data-size='normal'] .summary-days b,
+:root[data-size='normal'] .facts b {
+  font-size: 1rem;
+}
+:root[data-size='normal'] .record small,
+:root[data-size='normal'] .group-line,
+:root[data-size='normal'] .segments button,
+:root[data-size='normal'] .summary-card :is(p, span) {
+  font-size: 0.8125rem;
+}
 :root[data-size='normal'] .record,
 :root[data-size='normal'] .panel p {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 :root[data-size='normal'] .period-bar .calendar-title,
 :root[data-size='normal'] .panel :is(.setting, label:not(.entry-amount), summary),
 :root[data-size='normal'] .modal .form-group label {
-  font-size: 0.9375rem;
-  font-weight: 525;
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 :root[data-size='normal'] .record b {
-  font-weight: 525;
+  font-weight: 500;
 }
 :root[data-size='normal'] .segments button[aria-pressed='true'] {
-  font-weight: 600;
+  font-weight: 550;
 }
 .record-name b {
   display: block;
