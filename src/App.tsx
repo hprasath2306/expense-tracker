@@ -61,8 +61,7 @@ export default function App() {
       />
     ) : (
       <div className="splash">
-        <img src="/favicon.svg" alt="" />
-        SpendWise
+        <img src="/favicon.svg" alt="SpendWise" />
       </div>
     );
   return (

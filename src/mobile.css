@@ -304,6 +304,23 @@ summary:focus-visible {
   flex: 1;
   min-width: 0;
 }
+/* Soften everyday labels without shrinking captions, inputs or touch targets. */
+:root[data-size='normal'] .record,
+:root[data-size='normal'] .panel p {
+  font-size: 0.9375rem;
+}
+:root[data-size='normal'] .period-bar .calendar-title,
+:root[data-size='normal'] .panel :is(.setting, label:not(.entry-amount), summary),
+:root[data-size='normal'] .modal .form-group label {
+  font-size: 0.9375rem;
+  font-weight: 525;
+}
+:root[data-size='normal'] .record b {
+  font-weight: 525;
+}
+:root[data-size='normal'] .segments button[aria-pressed='true'] {
+  font-weight: 600;
+}
 .record-name b {
   display: block;
   overflow-wrap: anywhere;

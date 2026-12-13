@@ -13,32 +13,26 @@
     <link rel="manifest" href="/manifest.json" />
     <title>SpendWise - Expense Tracker</title>
     <style>
+      html:has(.splash),
+      .splash {
+        background: #4338ca;
+      }
       .splash {
         display: grid;
         place-content: center;
-        justify-items: center;
-        gap: 12px;
         height: 100dvh;
-        color: #5144bd;
-        font: 700 24px system-ui;
+        position: fixed;
+        inset: 0;
       }
       .splash img {
-        width: 54px;
-        height: 54px;
-      }
-      @media (prefers-color-scheme: dark) {
-        html {
-          background: #171820;
-        }
-        .splash {
-          color: #cbc6ff;
-        }
+        width: min(42vmin, 160px);
+        height: auto;
       }
     </style>
   </head>
   <body>
     <div id="root">
-      <div class="splash"><img src="/favicon.svg" alt="" />SpendWise</div>
+      <div class="splash"><img src="/favicon.svg" alt="SpendWise" /></div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
