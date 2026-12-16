@@ -148,7 +148,7 @@ Gradle expects these files under the current user's home directory.
   signing-password.txt    Store and key password
 ```
 
-1. In `android/app/build.gradle`, increment the integer `versionCode` and update `versionName`. Keep the application ID and suffix unchanged. Release 1.3.1 uses code 6.
+1. In `android/app/build.gradle`, increment the integer `versionCode` and update `versionName`. Keep the application ID and suffix unchanged. Release 1.3.2 uses code 7.
 2. Match the version in `package.json` and the footer in `src/pages/SettingsPage.tsx`.
 3. Run the following commands, replacing the example version with your new version.
 

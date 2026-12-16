@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ChevronDown, ChevronRight, History, SlidersHorizontal } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { drive, driveStatus, disconnectDrive, snapshot } from '../utils/drive';
@@ -224,21 +225,30 @@ export default function DriveBackup() {
                   )}
                 </>
               )}
-              <Link state={{ settings: true }} to="/settings/restore">
-                Backup history and restore
-              </Link>
-              {state.enabled ? (
-                <details className="schedule">
-                  <summary>Backup settings</summary>
-                  <p>
-                    To change your backup password, disconnect and set up backups again. Keep the
-                    old password to open earlier copies.
-                  </p>
-                  <Options initial={state} update={set} />
-                </details>
-              ) : (
-                <Options initial={state} update={set} />
-              )}
+              <div className="drive-actions">
+                <Link className="drive-action" state={{ settings: true }} to="/settings/restore">
+                  <History size={20} aria-hidden="true" />
+                  <span>Backup history and restore</span>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </Link>
+                {state.enabled && (
+                  <details>
+                    <summary className="drive-action">
+                      <SlidersHorizontal size={20} aria-hidden="true" />
+                      <span>Backup settings</span>
+                      <ChevronDown size={18} aria-hidden="true" />
+                    </summary>
+                    <div className="drive-preferences">
+                      <Options initial={state} update={set} />
+                      <p>
+                        To change your backup password, disconnect and set up backups again. Keep the
+                        old password to open earlier copies.
+                      </p>
+                    </div>
+                  </details>
+                )}
+              </div>
+              {!state.enabled && <Options initial={state} update={set} />}
               {state.enabled && (
                 <Task
                   secondary

@@ -812,9 +812,69 @@ body:has(.modal-overlay) {
 .settings footer a {
   font-size: 0.88rem;
 }
-.backup-options section {
-  border-bottom: 1px solid var(--border);
+.settings:has(.backup-options) > .page-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-top: calc(-16px - env(safe-area-inset-top, 0px));
+  padding-block: calc(16px + env(safe-area-inset-top, 0px)) 8px;
+  background: var(--paper);
 }
+.backup-options > section + section {
+  border-top: 1px solid var(--border);
+}
+.drive-actions {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.panel .drive-actions details {
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 16px 16px;
+  background: transparent;
+}
+.panel .drive-actions .drive-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  min-height: 50px;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 550;
+  line-height: 1.4;
+  list-style: none;
+  border-radius: 14px;
+  scroll-margin-top: calc(88px + env(safe-area-inset-top, 0px));
+}
+.drive-action::-webkit-details-marker {
+  display: none;
+}
+.drive-action:active {
+  background: var(--surface-hover);
+}
+.drive-action span {
+  flex: 1;
+}
+.drive-action svg {
+  flex: none;
+  color: var(--brand);
+}
+.drive-action svg:last-child {
+  color: var(--text-secondary);
+}
+.drive-actions details[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.drive-preferences {
+  padding: 6px 14px 14px;
+}
+.drive-preferences > p {
+  font-size: 0.88rem;
+}
+
 .backup-options .stack {
   padding: 6px 0 18px;
 }

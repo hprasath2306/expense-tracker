@@ -96,6 +96,20 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   await p.getByLabel('Confirm Drive backup password').fill(secret);
   await button('Turn on daily backup').click();
   await expect(button('Back up now')).toBeVisible();
+  const history = p.getByRole('link', { name: 'Backup history and restore' });
+  const schedule = p.locator('.drive-actions summary');
+  await expect(history).toHaveAttribute('href', '/settings/restore');
+  await expect(schedule).toHaveText('Backup settings');
+  for (const row of [history, schedule]) {
+    const height = await row.evaluate((el) => el.getBoundingClientRect().height);
+    expect(height).toBeGreaterThanOrEqual(44);
+    expect(height).toBeLessThanOrEqual(56);
+  }
+  await expect(p.locator('.drive-backup')).toHaveCSS('border-bottom-width', '0px');
+  await expect(p.locator('.backup-options > section:last-child')).toHaveCSS(
+    'border-bottom-width',
+    '0px',
+  );
   const pending = () => p.evaluate(() => localStorage.getItem('pending')!);
   const initial = await pending();
   expect(JSON.parse(initial).app).toBe('spendwise-encrypted');
