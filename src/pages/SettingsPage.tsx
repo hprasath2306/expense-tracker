@@ -148,7 +148,7 @@ function Delete() {
   );
 }
 function RestoreSettings() {
-  const { session, save } = useApp();
+  const { session, save, hidden } = useApp();
   const [done, finish] = useState(false);
   if (done)
     return (
@@ -160,6 +160,7 @@ function RestoreSettings() {
   return (
     <Restore
       local={session.data}
+      hidden={hidden}
       restore={async (data) => {
         if (await save(data)) finish(true);
       }}

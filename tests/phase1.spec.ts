@@ -123,14 +123,15 @@ test('encrypted ledger and portable backup, unlock and reset', async ({ page: p,
     mimeType: 'application/octet-stream',
     buffer: await readFile(path),
   });
-  await click(other, 'Review backup');
+  await click(other, 'View backup');
   await other.getByLabel('Backup password').fill('wrong');
-  await click(other, 'Unlock backup');
+  await click(other, 'View backup details');
   await expect(other.getByRole('alert')).toBeVisible();
   await other.getByLabel('Backup password').fill(backup);
-  await click(other, 'Unlock backup');
+  await click(other, 'View backup details');
+  await expect(other.locator('.backup-preview strong')).toHaveText('\u20b9157.86');
   await expect(other.getByLabel('New app password')).toHaveCount(0);
-  await click(other, 'Restore data');
+  await click(other, 'Restore backup');
   await expect(other.getByText('Sample receipt')).toBeVisible();
   expect(JSON.parse(await stored(other)).plain.expenses[0].description).toBe('Sample receipt');
   await setting(other, 'delete');
@@ -182,16 +183,20 @@ test('large legacy ledger, invalid import and merge', async ({ page: p }) => {
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(data)),
     });
-    await click(p, 'Review backup');
+    await click(p, 'View backup');
   };
   await upload({ ...b, expenses: [{}] });
   await expect(p.getByRole('alert')).toBeVisible();
   expect(await stored(p)).toBe(before);
   await upload(b);
+  await expect(p.locator('.backup-preview strong')).toHaveText('\u20b91,00,157.86');
+  expect(await stored(p)).toBe(before);
 
-  await click(p, 'Restore data');
+  await click(p, 'Restore backup');
   await expect(p.getByText('Restore complete')).toBeVisible();
-  await expect.poll(async () => JSON.parse(await stored(p)).rev).not.toEqual(JSON.parse(before).rev);
+  await expect
+    .poll(async () => JSON.parse(await stored(p)).rev)
+    .not.toEqual(JSON.parse(before).rev);
   expect(JSON.parse(await stored(p)).plain.expenses.length).toEqual(10001);
 });
 
@@ -228,7 +233,7 @@ test('no lock setup on first launch, settings or the old route', async ({ page: 
   await click(p, 'Settings');
   await expect(p.locator('[href="/settings/protection"]')).toHaveCount(0);
   await p.goto('/settings/protection');
-  await expect(p.getByRole('link',{name:/^Appearance/})).toBeVisible();
+  await expect(p.getByRole('link', { name: /^Appearance/ })).toBeVisible();
   await expect(p.getByText(/app lock|app password|use a pin/i)).toHaveCount(0);
 });
 
@@ -271,4 +276,29 @@ test('local protection handles refusal, approval and reopening settings', async 
   await p.locator('[href="/settings/storage"]').click();
   await expect(enabled).toBeVisible();
   await expect(p.getByText('Enable protection')).toHaveCount(0);
+});
+
+test('hidden amounts stay private when previewing a saved file', async ({ page: p }) => {
+  await start(p);
+  await add(p);
+  await click(p, 'Hide amounts');
+  await setting(p, 'restore');
+  const before = await stored(p);
+  const backup = {
+    ...JSON.parse(before).plain,
+    app: 'spendwise',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+  };
+  await p
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'saved.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
+  await click(p, 'View backup');
+  await expect(p.locator('.backup-preview strong')).toHaveText('\u20b9 \u2022\u2022\u2022\u2022');
+  await click(p, 'Choose another backup');
+  expect(await stored(p)).toEqual(before);
 });

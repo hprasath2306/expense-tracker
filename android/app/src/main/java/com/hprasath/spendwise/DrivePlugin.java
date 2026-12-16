@@ -160,12 +160,6 @@ public class DrivePlugin extends Plugin {
                         String contents = drive.download(id);
                         if (!"spendwise-encrypted".equals(new JSONObject(contents).getString("app")))
                             throw new IOException();
-                        synchronized (BackupWorker.STATE) {
-                            if (!session.equals(p.getString("session",""))) throw new SecurityException();
-                            JSONObject index = new JSONObject(p.getString("copies","{}"));
-                            if (index.remove(id) != null && !p.edit().putString("copies",index.toString()).commit())
-                                throw new IOException();
-                        }
                         out.put("contents", contents);
                     }
                 } else {

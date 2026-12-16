@@ -108,7 +108,8 @@ export function Questions() {
           {android
             ? 'View Google Drive backups and select a date, or choose a saved file.'
             : 'Choose your saved file.'}{' '}
-          Enter the backup password if asked. Check the dates and totals before you restore.
+          Choose View backup. If asked, enter the password and tap View backup details. Check the
+          dates and total, then tap Restore backup when ready.
         </p>
         <p>
           Choose Keep my records and add new ones to keep existing expenses. Save a separate copy

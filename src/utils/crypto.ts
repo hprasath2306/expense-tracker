@@ -56,7 +56,7 @@ export async function open(box: Box, key: CryptoKey, purpose: Purpose) {
       purpose === 'pin'
         ? 'Check your PIN and try again.'
         : purpose === 'backup'
-          ? 'Check your backup password. If it is correct, the file may be damaged.'
+          ? "Couldn't open this backup. Please check your password and try again."
           : 'Check your app password. If it is correct, the saved records may be damaged.',
     );
   }

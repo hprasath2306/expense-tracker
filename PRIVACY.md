@@ -40,4 +40,4 @@ To test an upgrade, build the new version and run `node tests/upgrade.mjs path/t
 
 ## Optional Android Drive backup
 
-For the current disclosure, see [the public privacy policy](public/download/privacy.html). The Android app uploads encrypted snapshots directly to the selected Drive account and verifies checksums. A local list of file IDs, checksums, timestamps and expense counts supports voluntary cleanup and deletion protection. See [backup and recovery](README.md#drive-backup-and-recovery) for the rules.
+For the current disclosure, see [the public privacy policy](public/download/privacy.html). The Android app uploads encrypted snapshots directly to the selected Drive account and verifies checksums. A local list of file IDs, checksums, timestamps and expense counts supports voluntary cleanup and deletion protection. See [backup and recovery](DEVELOPMENT.md#drive-backup-and-recovery) for the rules.

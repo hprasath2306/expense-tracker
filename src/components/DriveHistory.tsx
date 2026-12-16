@@ -58,7 +58,9 @@ export default function DriveHistory({
         ) : (
           <>
             <h2>Backup history</h2>
-            <p>Choose an upload date. Enter its password to see the expenses before restoring.</p>
+            <p>
+              Choose a backup to check its dates and total. Viewing it will not change your records.
+            </p>
             {files.slice(0, limit).map((file) => (
               <div className="history-item" key={file.id}>
                 <button
@@ -78,11 +80,12 @@ export default function DriveHistory({
                     })}
                     <small>{new Date(file.date).toLocaleTimeString()}</small>
                   </span>
-                  {selected === file.id ? 'Close' : 'Review'}
+                  {selected === file.id ? 'Close' : 'View backup'}
                 </button>
                 {selected === file.id && (
                   <Task
-                    label="Unlock backup"
+                    label="View backup details"
+                    retryHint="If you still can't open it, try another backup."
                     run={async () => {
                       check(password, 'Enter the password for this backup.');
                       const { contents } = await drive.download({

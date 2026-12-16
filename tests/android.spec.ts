@@ -137,9 +137,9 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
     mimeType: 'application/octet-stream',
     buffer: Buffer.from(copy),
   });
-  await other.getByText('Review backup').click();
+  await other.getByText('View backup').click();
   await other.getByLabel('Backup password').fill(secret);
-  await other.getByText('Unlock backup').click();
+  await other.getByText('View backup details').click();
   await expect(other.getByText(/2 expenses/)).toBeVisible();
   await other.close();
   await settings();
@@ -152,14 +152,26 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   await expect(p.getByText('Weekly \u00b7 19:15')).toBeVisible();
   await p.getByText('Backup history and restore').click();
   await button('View Google Drive backups').click();
-  await p.locator('.history-row').first().click();
+  await p
+    .getByRole('button', { name: /View backup/ })
+    .filter({ has: p.locator('small') })
+    .click();
   await p.getByLabel('Backup password', { exact: true }).fill('wrong password');
-  await button('Unlock backup').click();
-  await expect(p.getByRole('alert')).toBeVisible();
+  await button('View backup details').click();
+  await expect(p.getByRole('alert')).toHaveText(
+    "Couldn't open this backup. Please check your password and try again.",
+  );
+  await expect(button('Restore backup')).toHaveCount(0);
+  await button('View backup details').click();
+  await expect(p.getByRole('alert')).toContainText('try another backup');
+
   await p.getByLabel('Backup password', { exact: true }).fill(secret);
-  await button('Unlock backup').click();
+  await button('View backup details').click();
   await expect(p.getByText(/2 expenses/).first()).toBeVisible();
-  await button('Restore data').click();
+  await expect(p.locator('.backup-preview strong')).toHaveText('\u20b946');
+  expect(await p.evaluate(() => localStorage.getItem('protected'))).toBeNull();
+  expect(await pending()).toBe(copy);
+  await button('Restore backup').click();
   await expect(p.getByText('Restore complete')).toBeVisible();
   expect(await p.evaluate(() => localStorage.getItem('protected'))).toBe('yes');
   await p.goto('/');

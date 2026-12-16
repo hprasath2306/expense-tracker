@@ -114,6 +114,19 @@ summary:focus-visible {
   margin-top: 4px;
   color: var(--text-secondary);
 }
+.backup-preview strong {
+  display: block;
+  font-size: 1.6rem;
+  margin: 6px 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.backup-preview small {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.backup-preview,
 .drive-status {
   padding: 16px;
   border-radius: 16px;

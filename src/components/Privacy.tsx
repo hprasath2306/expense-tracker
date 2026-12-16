@@ -43,16 +43,19 @@ export function Task({
   run,
   danger = false,
   secondary = false,
+  retryHint,
   children,
 }: {
   label: string;
   run: () => Promise<unknown>;
   danger?: boolean;
   secondary?: boolean;
+  retryHint?: string;
   children?: ReactNode;
 }) {
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    [repeated, setRepeated] = useState(false);
   return (
     <form
       onSubmit={async (e) => {
@@ -63,14 +66,21 @@ export function Task({
         try {
           await run();
         } catch (e) {
-          setError(e instanceof Error ? e.message : 'Unable to continue.');
+          const message = e instanceof Error ? e.message : 'Unable to continue.';
+          setRepeated(message === error);
+          setError(message);
         } finally {
           setBusy(false);
         }
       }}
     >
       {children}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert">
+          {error}
+          {repeated && retryHint && ' ' + retryHint}
+        </p>
+      )}
       <button
         className={secondary ? 'btn-secondary' : danger ? 'btn-primary destructive' : 'btn-primary'}
         disabled={busy}

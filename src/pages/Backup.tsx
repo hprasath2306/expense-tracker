@@ -1,4 +1,5 @@
 import { ChevronDown, HardDrive, Cloud } from 'lucide-react';
+import { dayLabel, money, sum } from '../utils/period';
 import { ask } from '../utils/confirm';
 import { confirmSecret } from '../utils/storage';
 import { useState } from 'react';
@@ -133,10 +134,12 @@ export function Restore({
   local,
   restore,
   recovery = false,
+  hidden = false,
 }: {
   local?: Ledger;
   restore: (data: Ledger) => Promise<void>;
   recovery?: boolean;
+  hidden?: boolean;
 }) {
   const [file, select] = useState<File>();
   const [password, set] = useState(''),
@@ -158,7 +161,8 @@ export function Restore({
       )}
       {!preview ? (
         <Task
-          label={encrypted ? 'Unlock backup' : 'Review backup'}
+          label={encrypted ? 'View backup details' : 'View backup'}
+          retryHint="If you still can't open it, try another backup."
           run={async () => {
             check(file, 'Select a backup file.');
             let parsed;
@@ -169,7 +173,8 @@ export function Restore({
             }
             if (parsed?.app === 'spendwise-encrypted') {
               mark(true);
-              if (!password) return;
+              if (!encrypted) return;
+              check(password, 'Enter the password for this backup.');
               parsed = await decryptBackup(parsed, password);
             }
             show(readBackup(parsed));
@@ -211,14 +216,19 @@ export function Restore({
           >
             Choose another backup
           </button>
-          <h2>Backup preview</h2>
-          <p>Saved on {new Date(preview.exportedAt).toLocaleString()}</p>
-          <Counts data={preview} />
-          {!!dates?.length && (
-            <p>
-              {dates[0]} to {dates.at(-1)}
-            </p>
-          )}
+          <section className="backup-preview" aria-label="Backup details">
+            <h2>Total expenses in this backup</h2>
+            <strong>{money(sum(preview.expenses), hidden)}</strong>
+            <Counts data={preview} />
+            {!!dates?.length && (
+              <p>
+                {dayLabel(dates[0])}
+                {dates[0] !== dates.at(-1) && ' to ' + dayLabel(dates.at(-1)!)}
+              </p>
+            )}
+            <small>Saved on {new Date(preview.exportedAt).toLocaleString()}</small>
+          </section>
+          <p>Nothing has been restored yet. Check the details before you continue.</p>
           {combined && local && (
             <>
               <label>
@@ -253,7 +263,7 @@ export function Restore({
             </details>
           )}
           <Task
-            label="Restore data"
+            label="Restore backup"
             run={async () => {
               if (
                 (replace || recovery) &&
