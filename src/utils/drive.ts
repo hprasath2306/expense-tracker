@@ -22,9 +22,20 @@ export async function driveStatus() {
 export function driveIsHealthy(status: Awaited<ReturnType<typeof driveStatus>>, now: number) {
   return (
     status.enabled &&
+    !status.paused &&
+    status.mode !== 'manual' &&
     !status.error &&
     status.last > 0 &&
-    (status.uploaded === status.revision || now - status.last < 2 * 86400000)
+    (status.uploaded === status.revision ||
+      now - status.last <
+        (status.mode === 'monthly'
+          ? 32
+          : status.mode === 'weekly'
+            ? 8
+            : status.mode === 'three'
+              ? 4
+              : 2) *
+          86400000)
   );
 }
 
@@ -42,7 +53,7 @@ export async function disconnectDrive() {
     await vault.keys.clear();
   });
 }
-export function snapshot(session: Session, now = false, password?: string) {
+export function snapshot(session: Session, now = false, password?: string, resume = false) {
   if (!android) return Promise.resolve();
   return enqueue(async () => {
     const status = await drive.status();
@@ -55,9 +66,24 @@ export function snapshot(session: Session, now = false, password?: string) {
     }
     const material = await vault.keys.get('drive');
     if (!material) return;
-    if (!session.data.expenses.length) return;
+    if (status.paused && !resume) return;
+    const count = session.data.expenses.length;
+    if (!count) {
+      if (status.revision)
+        await drive.stage({
+          revision: session.entry.rev,
+          count,
+          resume: false,
+          now: false,
+        });
+      return;
+    }
     const revision = session.entry.rev;
-    if (!now && revision === status.revision) return;
+    if (
+      !now &&
+      (status.mode === 'manual' || (revision === status.revision && status.hasCount !== false))
+    )
+      return;
     const payload = {
       ...session.data,
       app: 'spendwise',
@@ -70,6 +96,6 @@ export function snapshot(session: Session, now = false, password?: string) {
       version: 1,
       ...box,
     });
-    await drive.stage({ encrypted, revision, now: now || !status.last });
+    await drive.stage({ encrypted, revision, count, resume, now });
   });
 }

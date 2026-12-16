@@ -27,7 +27,11 @@ export function Secret({
           value={value}
           onChange={(e) => set(pin ? e.target.value.replace(/\D/g, '') : e.target.value)}
         />
-        <button type="button" aria-label={visible ? 'Hide' : 'Show'} onClick={() => toggle(!visible)}>
+        <button
+          type="button"
+          aria-label={visible ? 'Hide' : 'Show'}
+          onClick={() => toggle(!visible)}
+        >
           {visible ? <EyeOff size={19} /> : <Eye size={19} />}
         </button>
       </span>
@@ -81,21 +85,23 @@ export function Privacy() {
     <section className="stack">
       <h2>Where are my expenses saved?</h2>
       <p>
-        SpendWise saves your records on this device. It does not send them to us. You can use the app
-        offline.
+        SpendHush saves your records on this device. It does not send them to us. You can use the
+        app offline.
       </p>
       {android && (
         <p>
-          Google Drive backup is optional. When enabled, SpendWise encrypts your records here and sends
-          the encrypted files to your Drive. Google can see file names, sizes and upload times. Deleting
-          local data stops backups and leaves files already in Drive.
+          Google Drive backup is optional. When enabled, SpendHush encrypts your records here and
+          sends the encrypted files to your Drive. Google can see file names, sizes and upload
+          times. Deleting local data stops backups and leaves files already in Drive. If you choose
+          Smart storage, older scheduled backups from this phone can move to Drive trash after a
+          verified upload. You can review backups in Settings before restoring.
         </p>
       )}
       <details>
         <summary>Who can see my expenses?</summary>
         <p>
-          Anyone who can open SpendWise on your device can see your records. Use your device screen lock
-          to keep them private.
+          Anyone who can open SpendHush on your device can see your records. Use your device screen
+          lock to keep them private.
         </p>
       </details>
       <details>
@@ -105,8 +111,8 @@ export function Privacy() {
           saving the file to open it later.
         </p>
         <p>
-          Anyone can read a backup saved without a password. If you choose a cloud folder, the folder may
-          copy the file online.
+          Anyone can read a backup saved without a password. If you choose a cloud folder, the
+          folder may copy the file online.
         </p>
       </details>
       <details>
@@ -138,8 +144,8 @@ export function DeleteCheck({ run }: { run: () => Promise<void> }) {
       }}
     >
       <p>
-        This permanently deletes your expenses, categories, budgets and settings from this device. Backup
-        files you saved elsewhere will stay there.
+        This permanently deletes your expenses, categories, budgets and settings from this device.
+        Backup files you saved elsewhere will stay there.
       </p>
       <label>
         Type DELETE to confirm

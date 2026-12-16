@@ -86,31 +86,54 @@ summary:focus-visible {
   font-size: 1.32rem;
 }
 .mark {
-  display: inline-block;
-  width: 27px;
-  height: 26px;
-  position: relative;
+  background: url('/favicon.svg') center / contain no-repeat;
+  width: 30px;
+  height: 30px;
   flex: none;
 }
-.mark:before,
-.mark:after {
-  content: '';
-  position: absolute;
-  width: 21px;
-  height: 13px;
-  border: 3px solid var(--brand);
-  border-radius: 5px;
-  transform: skewY(-16deg);
+.welcome-brand,
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
-.mark:before {
-  left: 0;
-  top: 1px;
-  background: var(--brand);
+.history-item {
+  border-bottom: 1px solid var(--border);
 }
-.mark:after {
-  left: 6px;
-  bottom: 1px;
-  background: var(--paper);
+.history-row {
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px 0;
+  color: var(--brand);
+  text-align: left;
+  background: none;
+  border: 0;
+}
+.history-row small {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-secondary);
+}
+.drive-status {
+  padding: 16px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--brand) 8%, var(--paper));
+}
+.drive-status p {
+  margin: 6px 0 0;
+}
+.schedule summary {
+  padding: 12px 0;
+  color: var(--brand);
+  cursor: pointer;
+}
+.drive-backup p,
+.history p {
+  overflow-wrap: anywhere;
+}
+.drive-backup input[type='time'] {
+  min-height: 44px;
+  width: 100%;
 }
 .tap,
 .modal-header button,
@@ -1053,4 +1076,29 @@ input::placeholder {
   margin-top: 8px;
   color: var(--danger);
   background: none;
+}
+
+.support-address,
+.panel a.support-email {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.support-address {
+  padding: 6px 8px 6px 14px;
+  background: var(--wash);
+  border-radius: 14px;
+  justify-content: space-between;
+}
+.support-address span {
+  user-select: text;
+  -webkit-user-select: text;
+  overflow-wrap: anywhere;
+}
+.support-address .link {
+  min-width: 44px;
+}
+.panel a.support-email {
+  color: white;
 }

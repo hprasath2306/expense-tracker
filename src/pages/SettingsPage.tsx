@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ShieldCheck,
+  CircleHelp,
+  Mail,
   Palette,
   ChevronRight,
   ChevronLeft,
@@ -18,7 +20,12 @@ import { Privacy, Task, Secret, DeleteCheck } from '../components/Privacy';
 import { Backup, Restore, Counts } from './Backup';
 import { android, driveIsHealthy, driveStatus } from '../utils/drive';
 
+import { version } from '../../package.json';
+import { Contact, Questions } from './Support';
+
 const titles = {
+  faq: 'Frequently asked questions',
+  contact: 'Contact support',
   appearance: 'Appearance',
   privacy: 'How your data is kept',
   backup: 'Save a backup',
@@ -27,7 +34,15 @@ const titles = {
   storage: 'Device storage',
   delete: 'Delete all data',
 };
-function Row({ to, icon: Icon, detail }: { to: keyof typeof titles; icon: LucideIcon; detail: string }) {
+function Row({
+  to,
+  icon: Icon,
+  detail,
+}: {
+  to: keyof typeof titles;
+  icon: LucideIcon;
+  detail: string;
+}) {
   return (
     <Link className="setting" to={'/settings/' + to} state={{ settings: true }}>
       <span className="setting-symbol">
@@ -44,9 +59,9 @@ function Row({ to, icon: Icon, detail }: { to: keyof typeof titles; icon: Lucide
 
 function Storage() {
   const { session } = useApp();
-  const [status, setStatus] = useState<'checking' | 'enabled' | 'available' | 'declined' | 'unknown'>(
-    'checking',
-  );
+  const [status, setStatus] = useState<
+    'checking' | 'enabled' | 'available' | 'declined' | 'unknown'
+  >('checking');
   const [usage, setUsage] = useState<number>();
   useEffect(() => {
     async function checkProtection() {
@@ -66,7 +81,9 @@ function Storage() {
   return (
     <>
       <Counts data={session.data} />
-      {usage !== undefined && <p>SpendWise uses about {Math.ceil(usage / 1024)} KB on this device.</p>}
+      {usage !== undefined && (
+        <p>SpendHush uses about {Math.ceil(usage / 1024)} KB on this device.</p>
+      )}
       {status === 'checking' ? (
         <p>Checking storage settings...</p>
       ) : status === 'enabled' ? (
@@ -88,7 +105,9 @@ function Storage() {
             }}
           />
           {status === 'declined' && (
-            <p role="alert">Your browser did not enable protection. Keep a backup of your records.</p>
+            <p role="alert">
+              Your browser did not enable protection. Keep a backup of your records.
+            </p>
           )}
         </>
       ) : (
@@ -154,6 +173,7 @@ export default function SettingsPage() {
     location = useLocation();
   const route = location.pathname.split('/')[2] as keyof typeof titles;
   const tab = Object.hasOwn(titles, route) && !(android && route === 'storage') ? route : undefined;
+  const [paused, setPaused] = useState(false);
   const [automatic, setAutomatic] = useState(false);
   useEffect(() => {
     if (!android || tab) return;
@@ -162,7 +182,10 @@ export default function SettingsPage() {
       if (document.hidden) return;
       try {
         const status = await driveStatus();
-        if (active) setAutomatic(driveIsHealthy(status, Date.now()));
+        if (active) {
+          setAutomatic(driveIsHealthy(status, Date.now()));
+          setPaused(!!status.paused);
+        }
       } catch {
         if (active) setAutomatic(false);
       }
@@ -218,14 +241,20 @@ export default function SettingsPage() {
                 to="backup"
                 icon={Download}
                 detail={
-                  automatic
-                    ? 'Daily Google Drive backup is on'
-                    : android
-                      ? 'Google Drive or a file on this device'
-                      : last
+                  paused
+                    ? 'Drive backups paused. Review your records.'
+                    : automatic
+                      ? 'Automatic Google Drive backup is on'
+                      : android
+                        ? 'Google Drive or a file on this device'
+                        : last
                 }
               />
-              <Row to="restore" icon={Upload} detail="Use a file you saved earlier" />
+              <Row
+                to="restore"
+                icon={Upload}
+                detail={android ? 'Google Drive or a saved file' : 'Use a file you saved earlier'}
+              />
               {!automatic && (
                 <Row
                   to="reminders"
@@ -244,16 +273,25 @@ export default function SettingsPage() {
               <Row to="delete" icon={Trash2} detail="Remove records from this device" />
             </div>
           </section>
+          <section>
+            <h2>Help &amp; Support</h2>
+            <div className="rows">
+              <Row to="faq" icon={CircleHelp} detail="Backups, privacy and moving phones" />
+              <Row to="contact" icon={Mail} detail="Ask a question or report a problem" />
+            </div>
+          </section>
           <footer>
             <Link to="/settings/privacy" state={{ settings: true }}>
               <ShieldCheck size={17} />
-              How SpendWise handles your data
+              How SpendHush handles your data
             </Link>
-            <small>SpendWise v1.2.1</small>
+            <small>SpendHush v{version}</small>
           </footer>
         </>
       )}
 
+      {tab === 'faq' && <Questions />}
+      {tab === 'contact' && <Contact />}
       {tab === 'appearance' && (
         <>
           <label>
@@ -284,11 +322,11 @@ export default function SettingsPage() {
               checked={!!prefs.maskOnOpen}
               onChange={(e) => preferences({ maskOnOpen: e.target.checked })}
             />
-            Always hide amounts when opening SpendWise
+            Always hide amounts when opening SpendHush
           </label>
           <p>
-            Use the eye button to show or hide amounts. Amounts are visible when editing or repeating an
-            expense.
+            Use the eye button to show or hide amounts. Amounts are visible when editing or
+            repeating an expense.
           </p>
         </>
       )}
@@ -300,8 +338,8 @@ export default function SettingsPage() {
       {tab === 'reminders' && (
         <>
           <p>
-            SpendWise can remind you on the Home screen to save a backup. You choose when to save the
-            file.
+            SpendHush can remind you on the Home screen to save a backup. You choose when to save
+            the file.
           </p>
           {prefs.last > 0 && <p>{last}</p>}
           <label>
@@ -317,8 +355,8 @@ export default function SettingsPage() {
             </select>
           </label>
           <p>
-            Your first reminder appears after a week if you have expenses. You will only see reminders
-            inside SpendWise.
+            Your first reminder appears after a week if you have expenses. You will only see
+            reminders inside SpendHush.
           </p>
         </>
       )}

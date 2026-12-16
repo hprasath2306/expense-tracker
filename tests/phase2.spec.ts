@@ -304,14 +304,14 @@ test('show more keeps totals on large histories and search finds older records',
   await expect(p.locator('.record')).toHaveCount(1);
 });
 
-test('SpendWise discard dialog preserves drafts on Back and Escape', async ({ page: p }) => {
+test('SpendHush discard dialog preserves drafts on Back and Escape', async ({ page: p }) => {
   await setup(p);
   await click(p, 'Add expense');
   const amount = p.getByLabel('Amount', { exact: true });
   await amount.fill('25');
   const question = p.getByRole('dialog', { name: 'Discard unsaved changes?' });
   await click(p, 'Close');
-  await expect(question).toContainText('SpendWise');
+  await expect(question).toContainText('SpendHush');
   await p.keyboard.press('Escape');
   await expect(question).toHaveCount(0);
   await expect(amount).toHaveValue('25');

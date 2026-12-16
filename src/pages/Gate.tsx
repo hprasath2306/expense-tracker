@@ -74,10 +74,10 @@ export function Gate({
         </>
       ) : page === 'reset' ? (
         <>
-          <h1>Reset SpendWise</h1>
+          <h1>Reset SpendHush</h1>
           <p>
-            There is no account recovery. You can replace this device’s records from a backup or erase
-            them and start again.
+            There is no account recovery. You can replace this device’s records from a backup or
+            erase them and start again.
           </p>
           <button className="btn-secondary" onClick={() => go('restore')}>
             Restore from backup
@@ -99,8 +99,8 @@ export function Gate({
             Try again
           </button>
           <p>
-            Recovery files may contain readable personal data. Keep them private. They are for manual
-            recovery only.
+            Recovery files may contain readable personal data. Keep them private. They are for
+            manual recovery only.
           </p>
           <Task
             label="Export recovery data"
@@ -116,7 +116,7 @@ export function Gate({
         </>
       ) : entry ? (
         <>
-          <h1>SpendWise is locked</h1>
+          <h1>SpendHush is locked</h1>
           <Task
             label="Unlock"
             run={async () => {
@@ -136,7 +136,12 @@ export function Gate({
               }
             }}
           >
-            <Secret label={pin ? 'Six-digit PIN' : 'App password'} pin={pin} value={secret} set={set} />
+            <Secret
+              label={pin ? 'Six-digit PIN' : 'App password'}
+              pin={pin}
+              value={secret}
+              set={set}
+            />
           </Task>
           <button
             className="link"
@@ -152,7 +157,10 @@ export function Gate({
         </>
       ) : (
         <>
-          <h1>SpendWise</h1>
+          <h1 className="welcome-brand">
+            <img src="/favicon.svg" width="44" height="44" alt="" />
+            SpendHush
+          </h1>
           <h2>
             Your money. Your data.
             <br />

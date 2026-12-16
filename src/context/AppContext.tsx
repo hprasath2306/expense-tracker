@@ -33,6 +33,6 @@ export interface Actions extends Ledger {
 export const AppContext = createContext<Actions | null>(null);
 export function useApp() {
   const value = useContext(AppContext);
-  if (!value) throw new Error('Missing SpendWise session');
+  if (!value) throw new Error('Missing SpendHush session');
   return value;
 }

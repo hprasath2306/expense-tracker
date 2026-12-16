@@ -5,7 +5,7 @@ export function ask(title: string, action: string, cancel = 'Cancel'): Promise<b
   dialog.className = 'confirmation';
   dialog.setAttribute('aria-labelledby', 'confirm-question');
   const brand = document.createElement('span');
-  brand.textContent = 'SpendWise';
+  brand.textContent = 'SpendHush';
   const heading = document.createElement('h2');
   heading.id = 'confirm-question';
   heading.textContent = title;

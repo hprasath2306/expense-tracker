@@ -12,7 +12,7 @@ export type Backup = Ledger & {
   version: 1;
   exportedAt: string;
 };
-export function check(ok: unknown, message = 'Invalid or damaged SpendWise data.'): asserts ok {
+export function check(ok: unknown, message = 'Invalid or damaged SpendHush data.'): asserts ok {
   if (!ok) throw new Error(message);
 }
 function validId(x: unknown) {
@@ -28,7 +28,7 @@ function amount(n: number) {
 }
 function date(x: string) {
   if (typeof x !== 'string') return false;
-  // Fast path for calendar dates and UTC timestamps written by SpendWise.
+  // Fast path for calendar dates and UTC timestamps written by SpendHush.
   if (/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}\.\d{3}Z)?$/.test(x)) {
     const stamp = Date.parse(x);
     if (Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0, x.length) === x) return true;
@@ -113,7 +113,7 @@ export function readBackup(b: Backup) {
   };
 }
 export function download(value: unknown, extension: string) {
-  const name = 'SpendWise-' + new Date().toISOString().slice(0, 10) + '.' + extension;
+  const name = 'SpendHush-' + new Date().toISOString().slice(0, 10) + '.' + extension;
   if (android) {
     return drive.saveFile({ name, contents: JSON.stringify(value) });
   }

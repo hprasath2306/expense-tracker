@@ -203,7 +203,7 @@ test('PIN and immediate background lock', async ({ page: p }) => {
   await expect(p.locator('.fab')).toBeVisible();
   await click(p, 'Settings');
   await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
-  await expect(p.getByText('SpendWise is locked')).toBeVisible();
+  await expect(p.getByText('SpendHush is locked')).toBeVisible();
   await p.goBack();
   await expect(p.locator('.bottom-nav')).toHaveCount(0);
   await p.getByLabel('Six-digit PIN').fill('123456');

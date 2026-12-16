@@ -45,7 +45,7 @@ export function exportExpensesAsPDF(
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(20);
   doc.setFont('helvetica', 'bold');
-  doc.text('SpendWise', margin, 18);
+  doc.text('SpendHush', margin, 18);
   doc.setFontSize(12);
   doc.setFont('helvetica', 'normal');
   doc.text(`Expense Report`, margin, 28);
@@ -132,7 +132,7 @@ export function exportExpensesAsPDF(
   y = doc.internal.pageSize.getHeight() - 12;
   doc.setFontSize(7);
   doc.setTextColor(148, 163, 184);
-  doc.text('SpendWise Expense Tracker', margin, y);
+  doc.text('SpendHush Expense Tracker', margin, y);
 
   const dateStr = format(new Date(), 'yyyy-MM-dd');
   doc.save(`spendwise-report-${dateStr}.pdf`);

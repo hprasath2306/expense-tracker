@@ -166,7 +166,7 @@ export default function HomePage({ detail = false }: { detail?: boolean }) {
         ) : (
           <h1 className="brand">
             <span className="mark" aria-hidden="true" />
-            SpendWise
+            SpendHush
           </h1>
         )}
         <Amounts />

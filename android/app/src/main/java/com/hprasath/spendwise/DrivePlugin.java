@@ -102,7 +102,86 @@ public class DrivePlugin extends Plugin {
         out.put("error", p.getString("error", ""));
         out.put("revision", p.getString("revision", ""));
         out.put("uploaded", p.getString("uploaded", ""));
+        out.put("mode", p.getString("mode","daily"));
+        out.put("time", p.getString("time","06:00"));
+        out.put("smart", p.getBoolean("smart",false));
+        out.put("hasCount", p.contains("count"));
+        out.put("paused", p.getBoolean("paused",false));
+        out.put("cleanupError", p.getBoolean("cleanupError",false));
         call.resolve(out);
+    }
+
+    // Forget cleanup eligibility without touching any Drive files.
+    private static SharedPreferences.Editor protect(SharedPreferences.Editor edit) {
+        return edit.remove("copies").remove("cleanupError").putString("batch", UUID.randomUUID().toString());
+    }
+
+    @PluginMethod public void configure(PluginCall call) {
+        String mode = call.getString("mode", ""), time = call.getString("time", "");
+        boolean smart = call.getBoolean("smart", false) && !"manual".equals(mode);
+        if (!Retention.MODES.contains(mode) || !time.matches("([01][0-9]|2[0-3]):[0-5][0-9]")) {
+            call.reject("Choose a backup frequency and time."); return;
+        }
+        synchronized (BackupWorker.STATE) {
+            SharedPreferences p = BackupWorker.prefs(getContext());
+            if (!p.contains("session")) { call.reject("Connect Google Drive first."); return; }
+            var edit = p.edit().putString("mode",mode).putString("time",time).putBoolean("smart",smart);
+            if (smart != p.getBoolean("smart",false)) protect(edit);
+            if (!edit.commit()) { call.reject("Could not save backup settings."); return; }
+            BackupWorker.reschedule(getContext());
+        }
+        status(call);
+    }
+
+    @PluginMethod public void protectRestore(PluginCall call) {
+        synchronized (BackupWorker.STATE) {
+            SharedPreferences p = BackupWorker.prefs(getContext());
+            if (p.contains("session") && !protect(p.edit()).commit()) {
+                call.reject("Could not protect existing backups."); return;
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod public void history(PluginCall call) { readDrive(call, false); }
+    @PluginMethod public void download(PluginCall call) { readDrive(call, true); }
+
+    private void readDrive(PluginCall call, boolean download) {
+        bridge.execute(() -> {
+            try {
+                SharedPreferences p = BackupWorker.prefs(getContext());
+                String session = p.getString("session","");
+                if (session.isEmpty()) throw new SecurityException();
+                DriveApi drive = BackupWorker.authorize(getContext(), p);
+                JSObject out = new JSObject();
+                if (download) {
+                    synchronized (BackupWorker.UPLOAD) {
+                        String id = call.getString("id");
+                        String contents = drive.download(id);
+                        if (!"spendwise-encrypted".equals(new JSONObject(contents).getString("app")))
+                            throw new IOException();
+                        synchronized (BackupWorker.STATE) {
+                            if (!session.equals(p.getString("session",""))) throw new SecurityException();
+                            JSONObject index = new JSONObject(p.getString("copies","{}"));
+                            if (index.remove(id) != null && !p.edit().putString("copies",index.toString()).commit())
+                                throw new IOException();
+                        }
+                        out.put("contents", contents);
+                    }
+                } else {
+                    JSArray files = new JSArray();
+                    for (JSONObject file : drive.history().values())
+                        files.put(new JSONObject().put("id", file.getString("id")).put("date", file.getString("createdTime")));
+                    out.put("files", files);
+                }
+                if (!session.equals(p.getString("session",""))) throw new SecurityException();
+                call.resolve(out);
+            } catch (SecurityException e) {
+                BackupWorker.prefs(getContext()).edit().putString("error","Reconnect Google Drive to resume backups.").apply();
+                call.reject("Reconnect Google Drive and try again.");
+            }
+              catch (Exception e) { call.reject("Could not read the backup. Check your connection or choose a downloaded file."); }
+        });
     }
 
     @PluginMethod public void stage(PluginCall call) {
@@ -112,23 +191,35 @@ public class DrivePlugin extends Plugin {
                 if (!p.contains("session")) throw new IOException();
                 String revision = call.getString("revision");
                 String encrypted = call.getString("encrypted");
-                if (encrypted != null) {
-                    JSONObject box = new JSONObject(encrypted);
-                    if (!"spendwise-encrypted".equals(box.getString("app")) || box.length() != 5 ||
-                        box.getInt("version") != 1 || box.getString("ciphertext").isEmpty() ||
-                        box.getString("iv").isEmpty() || box.getString("salt").isEmpty())
-                        throw new IOException();
-                    byte[] bytes = encrypted.getBytes(StandardCharsets.UTF_8);
-                    AtomicFile file = BackupWorker.pending(getContext());
-                    FileOutputStream stream = file.startWrite();
-                    try {
-                        stream.write(bytes);
-                        file.finishWrite(stream);
-                    } catch (IOException e) { file.failWrite(stream); throw e; }
-                    var edit = p.edit().putString("revision", revision).putString("hash", DriveApi.digest(bytes));
-                    if (call.getBoolean("now", false)) edit.remove("uploaded");
-                    if (!edit.commit()) throw new IOException();
+                int count = call.getInt("count", -1);
+                boolean resume = call.getBoolean("resume", false);
+                if (!resume && (p.getBoolean("paused",false) ||
+                        Retention.risky(Math.max(p.getInt("verifiedCount",0),p.getInt("count",0)),count))) {
+                    if (!protect(p.edit()).putBoolean("paused",true).commit()) throw new IOException();
+                    call.resolve();
+                    return;
                 }
+                if (count == 0) { call.resolve(); return; }
+                if (count < 0 || revision == null || encrypted == null) throw new IOException();
+                JSONObject box = new JSONObject(encrypted);
+                if (!"spendwise-encrypted".equals(box.getString("app")) || box.length() != 5 ||
+                    box.getInt("version") != 1 || box.getString("ciphertext").isEmpty() ||
+                    box.getString("iv").isEmpty() || box.getString("salt").isEmpty())
+                    throw new IOException();
+                byte[] bytes = encrypted.getBytes(StandardCharsets.UTF_8);
+                AtomicFile file = BackupWorker.pending(getContext());
+                FileOutputStream stream = file.startWrite();
+                try {
+                    stream.write(bytes);
+                    file.finishWrite(stream);
+                } catch (IOException e) { file.failWrite(stream); throw e; }
+                var edit = p.edit().putString("revision", revision).putString("hash", DriveApi.digest(bytes));
+                String salt = box.getString("salt");
+                if (!salt.equals(p.getString("salt","")) || resume) protect(edit);
+                edit.putString("salt",salt).putInt("count",count).putBoolean("paused",false);
+                if (resume) edit.remove("verifiedCount");
+                if (call.getBoolean("now", false)) edit.remove("uploaded").putBoolean("requested", true);
+                if (!edit.commit()) throw new IOException();
                 BackupWorker.schedule(getContext(), call.getBoolean("now", false));
             }
             call.resolve();

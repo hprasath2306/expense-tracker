@@ -1,6 +1,6 @@
 {
-  "name": "SpendWise - Expense Tracker",
-  "short_name": "SpendWise",
+  "name": "SpendHush - Expense Tracker",
+  "short_name": "SpendHush",
   "description": "Track your daily expenses with beautiful analytics",
   "start_url": "/",
   "display": "standalone",

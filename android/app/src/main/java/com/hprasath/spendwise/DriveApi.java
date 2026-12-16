@@ -28,6 +28,10 @@ final class DriveApi {
     }
 
     private JSONObject send(String url, String type, byte[] body) throws Exception {
+        return new JSONObject(new String(fetch(url, type, body, "POST"), StandardCharsets.UTF_8));
+    }
+
+    private byte[] fetch(String url, String type, byte[] body, String method) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         try {
             connection.setConnectTimeout(15000);
@@ -35,7 +39,7 @@ final class DriveApi {
             connection.setInstanceFollowRedirects(false);
             connection.setRequestProperty("Authorization", "Bearer " + token);
             if (body != null) {
-                connection.setRequestMethod("POST");
+                connection.setRequestMethod(method);
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Content-Type", type);
                 connection.setFixedLengthStreamingMode(body.length);
@@ -44,12 +48,15 @@ final class DriveApi {
             int code = connection.getResponseCode();
             if (code == 401) throw new SecurityException();
             if (code < 200 || code >= 300) throw new IOException("Drive HTTP " + code);
-            try (BufferedReader in = new BufferedReader(new InputStreamReader(
-                    connection.getInputStream(), StandardCharsets.UTF_8))) {
-                StringBuilder out = new StringBuilder();
-                String line;
-                while ((line = in.readLine()) != null) out.append(line);
-                return new JSONObject(out.toString());
+            try (InputStream in = connection.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = in.read(buffer)) != -1) {
+                    if (out.size() + count > 24000000) throw new IOException("File too large");
+                    out.write(buffer, 0, count);
+                }
+                return out.toByteArray();
             }
         } finally {
             connection.disconnect();
@@ -60,16 +67,24 @@ final class DriveApi {
         return send(API + "about?fields=user(permissionId,emailAddress)", null, null).getJSONObject("user");
     }
 
-    private String folder() throws Exception {
+    private List<String> folders() throws Exception {
         String mime = "application/vnd.google-apps.folder";
-        String query = "trashed=false and mimeType='" + mime +
+        String query = "trashed=false and 'me' in owners and mimeType='" + mime +
             "' and appProperties has { key='spendwise' and value='backups' }";
         JSONObject result = send(API + "files?spaces=drive&fields=incompleteSearch,files(id)&q=" +
             URLEncoder.encode(query, "UTF-8"), null, null);
         if (result.optBoolean("incompleteSearch")) throw new IOException();
         JSONArray files = result.getJSONArray("files");
-        if (files.length() > 0) return files.getJSONObject(0).getString("id");
-        JSONObject metadata = new JSONObject().put("name", "SpendWise Backups")
+        List<String> ids = new ArrayList<>();
+        for (int i=0; i<files.length(); i++) ids.add(files.getJSONObject(i).getString("id"));
+        return ids;
+    }
+
+    private String folder() throws Exception {
+        List<String> ids = folders();
+        if (!ids.isEmpty()) return ids.get(0);
+        String mime = "application/vnd.google-apps.folder";
+        JSONObject metadata = new JSONObject().put("name", "SpendHush Backups")
             .put("mimeType", mime).put("appProperties", new JSONObject().put("spendwise", "backups"));
         return send(API + "files?fields=id", "application/json",
             metadata.toString().getBytes(StandardCharsets.UTF_8)).getString("id");
@@ -82,9 +97,9 @@ final class DriveApi {
         return result.toString();
     }
 
-    void upload(byte[] encrypted) throws Exception {
+    String upload(byte[] encrypted) throws Exception {
         String boundary = UUID.randomUUID().toString();
-        String name = "SpendWise-" + new java.text.SimpleDateFormat(
+        String name = "SpendHush-" + new java.text.SimpleDateFormat(
             "yyyy-MM-dd-HHmmss", Locale.US).format(new Date()) + ".spendwise";
         JSONObject meta = new JSONObject().put("name", name).put("parents", new JSONArray().put(folder()));
         ByteArrayOutputStream body = new ByteArrayOutputStream();
@@ -96,5 +111,46 @@ final class DriveApi {
         JSONObject result = send(UPLOAD, "multipart/related; boundary=" + boundary, body.toByteArray());
         if (!digest(encrypted).equalsIgnoreCase(result.getString("sha256Checksum")))
             throw new IOException("Upload verification failed");
+        return result.getString("id");
+    }
+
+    // Restrict history to private, app-created backups, including pre-rename files.
+    Map<String, JSONObject> history() throws Exception {
+        Map<String, JSONObject> found = new LinkedHashMap<>();
+        for (String parent : folders()) {
+            String q = "trashed=false and 'me' in owners and '" + parent + "' in parents";
+            String base = API + "files?spaces=drive&pageSize=1000&orderBy=createdTime%20desc" +
+                "&fields=nextPageToken,incompleteSearch,files(id,name,createdTime,sha256Checksum,shared)&q=" +
+                URLEncoder.encode(q, "UTF-8");
+            String page = "";
+            do {
+                JSONObject response = send(base + page, null, null);
+                if (response.optBoolean("incompleteSearch")) throw new IOException();
+                JSONArray files = response.getJSONArray("files");
+                for (int i=0; i<files.length(); i++) {
+                    JSONObject file = files.getJSONObject(i);
+                    if (file.getString("name").matches("Spend(Wise|Hush)-[0-9-]+[.]spendwise")
+                            && file.has("sha256Checksum")) found.put(file.getString("id"), file);
+                }
+                String token = response.optString("nextPageToken");
+                page = token.isEmpty() ? "" : "&pageToken=" + URLEncoder.encode(token, "UTF-8");
+            } while (!page.isEmpty());
+        }
+        return found;
+    }
+
+    String download(String id) throws Exception {
+        JSONObject file = history().get(id);
+        if (file == null) throw new IOException();
+        byte[] bytes = fetch(API + "files/" + id + "?alt=media", null, null, "GET");
+        if (!digest(bytes).equalsIgnoreCase(file.getString("sha256Checksum"))) throw new IOException();
+        return new String(bytes, StandardCharsets.UTF_8);
+    }
+
+    void trash(String id) throws Exception {
+        byte[] body = new JSONObject().put("trashed", true).toString().getBytes(StandardCharsets.UTF_8);
+        byte[] result = fetch(API + "files/" + id + "?fields=trashed", "application/json", body, "PATCH");
+        if (!new JSONObject(new String(result, StandardCharsets.UTF_8)).getBoolean("trashed"))
+            throw new IOException();
     }
 }

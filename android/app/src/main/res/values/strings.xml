@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">SpendWise</string>
-    <string name="title_activity_main">SpendWise</string>
+    <string name="app_name">SpendHush</string>
+    <string name="title_activity_main">SpendHush</string>
     <string name="package_name">com.hprasath.spendwise</string>
     <string name="custom_url_scheme">com.hprasath.spendwise</string>
 </resources>

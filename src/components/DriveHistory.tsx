@@ -1,0 +1,109 @@
+import { useState } from 'react';
+import { drive, type DriveFile } from '../utils/android';
+import { Task, Secret } from './Privacy';
+import { decryptBackup } from '../utils/crypto';
+import { readBackup, check } from '../utils/storage';
+
+export default function DriveHistory({
+  preview,
+}: {
+  preview: (data: ReturnType<typeof readBackup>) => void;
+}) {
+  const [files, list] = useState<DriveFile[]>();
+  const [canLeave, allowLeave] = useState(false);
+  const [email, account] = useState('');
+  const [selected, select] = useState<string>();
+  const [password, edit] = useState('');
+  const [limit, more] = useState(8);
+  return (
+    <div className="stack history">
+      <Task
+        secondary
+        label={files ? 'Refresh backup history' : 'View Google Drive backups'}
+        run={async () => {
+          const current = await drive.status();
+          const status =
+            !current.connected || current.error.startsWith('Reconnect')
+              ? await drive.connect()
+              : current;
+          account(status.email);
+          allowLeave(!status.revision);
+          select(undefined);
+          edit('');
+          list(undefined);
+          const { files } = await drive.history();
+          list(files.sort((a, b) => Date.parse(b.date) - Date.parse(a.date)));
+        }}
+      />
+      {email && <p>{email}</p>}
+      {canLeave && (
+        <Task
+          secondary
+          label="Disconnect this account"
+          run={async () => {
+            if ((await drive.status()).revision)
+              throw new Error('Manage your active backups in Settings.');
+            await drive.disconnect();
+            account('');
+            select(undefined);
+            list(undefined);
+            edit('');
+            allowLeave(false);
+          }}
+        />
+      )}
+      {files &&
+        (files.length === 0 ? (
+          <p>No backups found in this account. You can still choose a file below.</p>
+        ) : (
+          <>
+            <h2>Backup history</h2>
+            <p>Choose an upload date. Enter its password to see the expenses before restoring.</p>
+            {files.slice(0, limit).map((file) => (
+              <div className="history-item" key={file.id}>
+                <button
+                  className="history-row"
+                  type="button"
+                  aria-expanded={selected === file.id}
+                  onClick={() => {
+                    select(selected === file.id ? undefined : file.id);
+                    edit('');
+                  }}
+                >
+                  <span>
+                    {new Date(file.date).toLocaleDateString(undefined, {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                    <small>{new Date(file.date).toLocaleTimeString()}</small>
+                  </span>
+                  {selected === file.id ? 'Close' : 'Review'}
+                </button>
+                {selected === file.id && (
+                  <Task
+                    label="Unlock backup"
+                    run={async () => {
+                      check(password, 'Enter the password for this backup.');
+                      const { contents } = await drive.download({
+                        id: file.id,
+                      });
+                      preview(readBackup(await decryptBackup(JSON.parse(contents), password)));
+                      edit('');
+                    }}
+                  >
+                    <Secret label="Backup password" value={password} set={edit} />
+                  </Task>
+                )}
+              </div>
+            ))}
+            {limit < files.length && (
+              <button className="link" onClick={() => more(limit + 12)}>
+                Show older backups
+              </button>
+            )}
+          </>
+        ))}
+    </div>
+  );
+}

@@ -5,7 +5,16 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   browser,
 }) => {
   await p.addInitScript(() => {
-    const methods = ['status', 'connect', 'disconnect', 'stage'].map((name) => ({
+    const methods = [
+      'status',
+      'connect',
+      'disconnect',
+      'configure',
+      'history',
+      'download',
+      'protectRestore',
+      'stage',
+    ].map((name) => ({
       name,
       rtype: 'promise',
     }));
@@ -16,16 +25,24 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
         async nativePromise(
           _plugin: string,
           method: string,
-          data: { encrypted: string; revision: string; now: boolean },
+          data: { encrypted: string; revision: string; now: boolean; resume: boolean },
         ) {
           if (method === 'connect') localStorage.setItem('connected', 'true');
           if (method === 'disconnect') localStorage.removeItem('connected');
+          if (method === 'history')
+            return { files: [{ id: 'example', date: '2026-12-01T06:00:00Z' }] };
+          if (method === 'download') return { contents: localStorage.getItem('pending') };
+          if (method === 'configure') localStorage.setItem('options', JSON.stringify(data));
+          if (method === 'protectRestore') localStorage.setItem('protected', 'yes');
           if (method === 'stage') {
+            if (data.resume) localStorage.removeItem('paused');
             localStorage.setItem('pending', data.encrypted);
             localStorage.setItem('rev', data.revision);
             localStorage.setItem('now', String(data.now));
           }
           return {
+            ...JSON.parse(localStorage.getItem('options') || '{}'),
+            paused: !!localStorage.getItem('paused'),
             connected: !!localStorage.getItem('connected'),
             email: 'test@example.org',
             revision: localStorage.getItem('rev'),
@@ -87,7 +104,7 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   expect(await p.evaluate(() => localStorage.getItem('now'))).toBe('true');
   const reminders = p.locator('[href="/settings/reminders"]');
   await button('Back').click();
-  await expect(p.getByText('Daily Google Drive backup is on')).toBeVisible();
+  await expect(p.getByText('Automatic Google Drive backup is on')).toBeVisible();
   await expect(reminders).toHaveCount(0);
   await p.evaluate(() => localStorage.setItem('driveError', 'Reconnect Google Drive'));
   await p.reload();
@@ -113,6 +130,52 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   await other.close();
   await settings();
   await cloud.click();
+  await p.getByText('Backup settings', { exact: true }).click();
+  await p.getByLabel('Backup frequency').selectOption('weekly');
+  await p.getByLabel('Preferred time').fill('19:15');
+  await p.getByLabel('Older backups').selectOption('smart');
+  await button('Save backup settings').click();
+  await expect(p.getByText('Weekly \u00b7 19:15')).toBeVisible();
+  await p.getByText('Backup history and restore').click();
+  await button('View Google Drive backups').click();
+  await p.locator('.history-row').first().click();
+  await p.getByLabel('Backup password', { exact: true }).fill('wrong password');
+  await button('Unlock backup').click();
+  await expect(p.getByRole('alert')).toBeVisible();
+  await p.getByLabel('Backup password', { exact: true }).fill(secret);
+  await button('Unlock backup').click();
+  await expect(p.getByText(/2 expenses/).first()).toBeVisible();
+  await button('Restore data').click();
+  await expect(p.getByText('Restore complete')).toBeVisible();
+  expect(await p.evaluate(() => localStorage.getItem('protected'))).toBe('yes');
+  await p.goto('/');
+  await expect(p.getByText('Sample lunch', { exact: true })).toBeVisible();
+  await expect.poll(pending).not.toEqual(copy);
+  const restored = await pending();
+
+  await settings();
+  await cloud.click();
+  await p.getByText('Backup settings', { exact: true }).click();
+  await p.getByLabel('Backup frequency').selectOption('manual');
+  await expect(p.getByLabel('Older backups')).toHaveCount(0);
+  await button('Save backup settings').click();
+  await expect(p.getByText('Manual backups', { exact: true })).toBeVisible();
+  await p.goto('/');
+  await add('Manual mode change');
+  await settings();
+  await cloud.click();
+  await expect(button('Back up now')).toBeVisible();
+  expect(await pending()).toEqual(restored);
+  await p.evaluate(() => localStorage.setItem('paused', '1'));
+  await p.reload();
+  await cloud.click();
+  await button('Review and resume').click();
+  await button('Stay paused').click();
+  expect(await pending()).toEqual(restored);
+  await button('Review and resume').click();
+  await button('Resume backups').click();
+  await expect.poll(pending).not.toEqual(restored);
+  const resumed = await pending();
   await disconnect.click();
   await button('Keep backups on').click();
   await expect(button('Back up now')).toBeVisible();
@@ -123,5 +186,5 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   await expect(reminders).toBeVisible();
   await p.goto('/');
   await add('After disconnect');
-  expect(await pending()).toBe(copy);
+  expect(await pending()).toBe(resumed);
 });

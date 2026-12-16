@@ -10,7 +10,7 @@ import CategoriesPage from './pages/CategoriesPage';
 import SettingsPage from './pages/SettingsPage';
 import { commit, load, prepare, reset, latest, type Session, type Entry } from './utils/database';
 import { Gate } from './pages/Gate';
-import { snapshot } from './utils/drive';
+import { android, snapshot } from './utils/drive';
 
 import AnalyticsPage from './pages/AnalyticsPage';
 import { iso, period, type Period } from './utils/period';
@@ -29,6 +29,11 @@ export default function App() {
     startup
       .then(async (entry) => {
         startup = undefined;
+        // Keep the original origin available for exports, locked ledgers and recovery.
+        if (!entry && !android && window.location.hostname.endsWith('.vercel.app')) {
+          window.location.replace('/download/');
+          return;
+        }
         if (entry?.mode === 'off') set({ entry, data: entry.plain! });
         else show({ entry });
       })
@@ -62,7 +67,7 @@ export default function App() {
       />
     ) : (
       <div className="startup" role="status">
-        <span>Opening SpendWise…</span>
+        <span>Opening SpendHush…</span>
       </div>
     );
   return (

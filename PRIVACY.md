@@ -1,12 +1,12 @@
-# SpendWise 1.2 privacy and recovery
+# SpendHush 1.3 privacy and recovery
 
 ## Before updating
 
-Use the existing Export option, verify the file is saved, and keep it private. Older JSON exports are readable. Close other SpendWise tabs before the upgrade. Deploy on the same HTTPS origin with a fallback to index.html for client routes. Changing the scheme, host, port or browser profile can give the app a different storage area.
+Use the existing Export option, verify the file is saved, and keep it private. Older JSON exports are readable. Close other SpendWise or SpendHush tabs before the upgrade. Deploy on the same HTTPS origin with a fallback to index.html for client routes. Changing the scheme, host, port or browser profile can give the app a different storage area.
 
 ## How records move
 
-SpendWise reads legacy expenses, categories and budgets from localStorage. After validating the records it writes a single snapshot to IndexedDB, reads it back and compares it with the source before removing matching legacy keys. Existing users start with protection off. Existing protected records still require their original password or PIN. New installations rely on device access controls. New users can choose it before creating a record.
+SpendHush reads legacy expenses, categories and budgets from localStorage. After validating the records it writes a single snapshot to IndexedDB, reads it back and compares it with the source before removing matching legacy keys. Existing users start with protection off. Existing protected records still require their original password or PIN. New installations rely on device access controls. New users can choose it before creating a record.
 
 The database uses a revision check to reject stale writes. Each save replaces the whole snapshot in a transaction. Large histories require more memory and processing per edit. If loading fails, try again after closing other tabs. Export recovery data before resetting. A recovery file contains raw local state for manual recovery and is not a normal import file. It may include readable records. Storage failures can prevent even recovery export.
 
@@ -37,3 +37,7 @@ Version 1.1 keeps the version 1 database, keys and backup format. There is no co
 Install the locked dependencies with pnpm install --frozen-lockfile. Run pnpm lint and pnpm build. Install the Playwright Chromium browser with pnpm exec playwright install chromium or set PW_CHANNEL to msedge with Edge installed. Run pnpm test against the production build. Use synthetic records. Before release, check installed iOS and Android apps for file saving, background locking, offline launch, screen previews and navigation with the keyboard open.
 
 To test an upgrade, build the new version and run `node tests/upgrade.mjs path/to/previous/dist` with a copy of the previous production build. The test uses isolated browser profiles for all three protection choices. To run WebKit tests, install Playwright WebKit and run the test command with PW_WEBKIT=1.
+
+## Optional Android Drive backup
+
+For the current disclosure, see [the public privacy policy](public/download/privacy.html). The Android app uploads encrypted snapshots directly to the selected Drive account and verifies checksums. A local list of file IDs, checksums, timestamps and expense counts supports voluntary cleanup and deletion protection. See [backup and recovery](README.md#drive-backup-and-recovery) for the rules.

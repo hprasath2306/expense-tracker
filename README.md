@@ -1,14 +1,14 @@
-# SpendWise
+# SpendHush
 
-SpendWise is an offline-first expense tracker for Android and the web. Record expenses in rupees, browse a day or date range, search older purchases, manage categories and compare spending. You can get started without an account.
+SpendHush is an offline-first expense tracker for Android. The Android APK is the only supported distribution. Record expenses in rupees, browse a day or date range, search older purchases, manage categories and compare spending. You can get started without an account.
 
-[Open the web app](https://spendwise-ly.vercel.app/) | [Download the Android APK](https://spendwise-ly.vercel.app/download/) | [Privacy policy](https://spendwise-ly.vercel.app/download/privacy.html) | [Report a problem](https://github.com/hprasath2306/expense-tracker/issues)
+[Download the Android APK](https://spendwise-ly.vercel.app/download/) | [Privacy policy](https://spendwise-ly.vercel.app/download/privacy.html) | [Contact support](mailto:spendhush.support@gmail.com)
 
 **New developer?** Complete steps 1 and 2 for the website. Continue through step 4 for an Android test APK. Only the release maintainer needs the production signing files.
 
 ## How the project works
 
-React and TypeScript provide the shared UI. Vite builds the website. Capacitor packages that same UI inside an Android app. Vercel hosts the web app, landing page and APK downloads. There is no SpendWise server that stores users' expenses.
+React and TypeScript provide the shared UI. Vite builds the website. Capacitor packages that same UI inside an Android app. Vercel hosts the product page and APK downloads. Visitors without a browser ledger go to the download page. Keep the old browser origin available so existing users can export records. There is no SpendHush server that stores users' expenses.
 
 - Records live in IndexedDB through Dexie. A browser profile, a different web origin, the debug APK and the public APK each have separate storage.
 - The web app caches its assets for offline use. The Android APK bundles its assets. Publishing a new website does not update installed APKs.
@@ -99,14 +99,27 @@ For the Android Studio interface, run `pnpm.cmd android:open` after syncing. Wai
 
 The release suffix comes from `android/app/build.gradle`. Use the application ID above when registering OAuth, including the suffix for production.
 
-1. In [Google Cloud Console](https://console.cloud.google.com/) select the SpendWise project and enable Google Drive API.
-2. Under **Google Auth Platform > Branding**, enter SpendWise, support email, contact email and the homepage and privacy links at the top of this README. Use the download page as the homepage.
+1. In [Google Cloud Console](https://console.cloud.google.com/) select the existing SpendWise project and enable Google Drive API.
+2. Under **Google Auth Platform > Branding**, enter SpendHush, spendhush.support@gmail.com as the support email, contact email and the homepage and privacy links at the top of this README. Use the download page as the homepage.
 3. Under **Data Access**, add only `https://www.googleapis.com/auth/drive.file`. Under **Audience**, use External. Add test accounts during Testing. Check that public releases are In production.
 4. Under **Clients**, create an Android client for each application ID and signing certificate pair. Use the matching variant's SHA-1 from `:app:signingReport`. A new developer machine usually has a different debug key. Keep existing release credentials intact. No OAuth client secret goes in the app.
 
-On Android open **Settings > Save a backup > Google Drive backup**. Connect, choose a backup password and turn on daily backup. Verify the first upload in the **SpendWise Backups** Drive folder. Keep the password separately. SpendWise cannot recover it.
+On Android open **Settings > Save a backup > Google Drive backup**. Connect, set a backup password and choose a schedule. Verify the first upload in the **SpendHush Backups** Drive folder (existing users may see **SpendWise Backups**). Keep the password separately. SpendHush cannot recover it.
 
-The app prepares encrypted snapshots locally. WorkManager checks daily, initially targeting 6 am. Connectivity and Android power management may delay uploads. Empty expense lists and already uploaded revisions are skipped. The app checks the uploaded file's SHA-256 before reporting success. Older files remain until the user removes them. See [Android test notes](ANDROID.md) and [storage and recovery notes](PRIVACY.md).
+The app prepares encrypted snapshots locally. WorkManager checks daily, initially targeting 6 am. Connectivity and Android power management may delay uploads. Empty expense lists and already uploaded revisions are skipped. The app checks the uploaded file's SHA-256 before reporting success. Keep all backups is the default. Smart storage only moves eligible older files to trash after a verified scheduled upload. See the retention rules below. See [Android test notes](ANDROID.md) and [storage and recovery notes](PRIVACY.md).
+
+### Upgrading from SpendWise
+
+Install the signed update in place. Keep the original signing key, package name, WebView origin, website origin, IndexedDB names, Drive folder marker, Capacitor plugin ID, encryption context and the .spendwise format. The Google OAuth display name is managed separately under Branding. Verify that both old and new files open before retiring a device.
+
+### Drive backup and recovery
+
+- Choose daily, every 3 days, weekly, monthly or manual only. The first backup is requested immediately. Scheduled checks use local calendar days from the last verified upload. WorkManager timing is approximate. Manual mode does not schedule periodic uploads.
+- In Settings > Restore from a backup, choose View Google Drive backups or open a file. On a new phone, use Restore from backup on the welcome screen. Select a date, unlock locally, review counts and prefer merging. Save a separate local copy before replacing records. Keep the previous password when changing passwords.
+- Smart storage keeps the latest copy on 7 distinct backup days (4 for weekly, 12 for monthly), the latest copy from each of 4 completed weeks with backups (except monthly mode), 12 completed months with backups and every completed year with backups. Overlapping rules keep one file. There is no fixed file cap.
+- The cleanup index is local. Manual and initial copies, older SpendWise files and other devices are excluded. Disabling Smart storage, disconnecting, changing passwords or restoring retires the previous cleanup index. A drop of at least half compared with the last verified or staged count pauses uploads until reviewed. Check Settings > Save a backup > Google Drive backup.
+- A failed upload never starts cleanup. Eligible files go to Drive trash, never permanent deletion by this app. Lost passwords cannot be reset. A user who removes files from Drive can still lose backups.
+
 
 ## 6. Test before publishing
 
@@ -135,7 +148,7 @@ Gradle expects these files under the current user's home directory.
   signing-password.txt    Store and key password
 ```
 
-1. In `android/app/build.gradle`, increment the integer `versionCode` and update `versionName`. Keep the application ID and suffix unchanged. Release 1.2.1 uses code 4.
+1. In `android/app/build.gradle`, increment the integer `versionCode` and update `versionName`. Keep the application ID and suffix unchanged. Release 1.3.1 uses code 6.
 2. Match the version in `package.json` and the footer in `src/pages/SettingsPage.tsx`.
 3. Run the following commands, replacing the example version with your new version.
 
@@ -158,7 +171,7 @@ Compare the package and signing certificate against the previous public APK usin
 ## 8. Publish the APK and website on Vercel
 
 ```powershell
-Copy-Item -LiteralPath $apk -Destination "releases/SpendWise-$version.apk"
+Copy-Item -LiteralPath $apk -Destination "releases/SpendHush-$version.apk"
 ```
 
 1. Update the download link, visible version, file size and SHA-256 in `public/download/index.html`. Update the APK route and attachment filename in `vercel.json`. Keep older downloads available.
@@ -168,8 +181,8 @@ Copy-Item -LiteralPath $apk -Destination "releases/SpendWise-$version.apk"
 5. Verify the live website and compare the downloaded file with the signed release.
 
 ```powershell
-$live = Join-Path $env:TEMP "SpendWise-$version.apk"
-Invoke-WebRequest "https://spendwise-ly.vercel.app/download/SpendWise-$version.apk" -OutFile $live
+$live = Join-Path $env:TEMP "SpendHush-$version.apk"
+Invoke-WebRequest "https://spendwise-ly.vercel.app/download/SpendHush-$version.apk" -OutFile $live
 if ((Get-FileHash $live).Hash -ne (Get-FileHash $apk).Hash) { throw 'Download mismatch' }
 ```
 
@@ -201,4 +214,4 @@ Users on the previous public release download the new APK and tap **Update**. De
 | Expenses appear missing | Check the original browser profile, origin and installed package before changing anything. |
 | Backup reminders are hidden | Android hides them while automatic Drive backups are healthy. Device storage settings are web-only. |
 
-For support, use sample records and redact personal details from screenshots. GitHub issues are public.
+Open **Settings > Help & Support** for offline answers or email [spendhush.support@gmail.com](mailto:spendhush.support@gmail.com). The email draft includes the app version and, on Android, the OS version. Never send passwords, backup files or financial details.

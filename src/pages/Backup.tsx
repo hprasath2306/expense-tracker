@@ -6,7 +6,8 @@ import { useApp } from '../context/AppContext';
 import { check, download, merge, readBackup, type Ledger } from '../utils/storage';
 import { decryptBackup, encryptBackup } from '../utils/crypto';
 import { Task, Secret } from '../components/Privacy';
-import { android } from '../utils/drive';
+import DriveHistory from '../components/DriveHistory';
+import { android, drive } from '../utils/drive';
 import DriveBackup from '../components/DriveBackup';
 
 export function Counts({ data }: { data: Ledger }) {
@@ -47,7 +48,7 @@ export function Backup() {
                 <Icon size={21} />
                 <span>
                   {local ? 'Local backup' : 'Google Drive backup'}
-                  <small>{local ? 'Save a file yourself' : 'Back up automatically each day'}</small>
+                  <small>{local ? 'Save a file yourself' : 'Choose when to back up'}</small>
                 </span>
                 <ChevronDown size={19} />
               </button>
@@ -81,7 +82,10 @@ function LocalBackup() {
             version: 1,
             exportedAt: new Date().toISOString(),
           };
-          await download(plain ? b : await encryptBackup(b, password), plain ? 'json' : 'spendwise');
+          await download(
+            plain ? b : await encryptBackup(b, password),
+            plain ? 'json' : 'spendwise',
+          );
           set('');
           repeat('');
           finish(true);
@@ -108,8 +112,8 @@ function LocalBackup() {
         ) : (
           <>
             <p>
-              Choose a password of at least 12 characters for the file. You will need it to restore this
-              backup.
+              Choose a password of at least 12 characters for the file. You will need it to restore
+              this backup.
             </p>
             <Secret label="Backup password" value={password} set={set} />
             <Secret label="Confirm backup password" value={again} set={repeat} />
@@ -144,6 +148,14 @@ export function Restore({
   const dates = preview?.expenses.map((x) => x.date).sort();
   return (
     <>
+      {android && !preview && (
+        <DriveHistory
+          preview={(data) => {
+            set('');
+            show(data);
+          }}
+        />
+      )}
       {!preview ? (
         <Task
           label={encrypted ? 'Unlock backup' : 'Review backup'}
@@ -187,6 +199,18 @@ export function Restore({
         </Task>
       ) : (
         <>
+          <button
+            className="link"
+            onClick={() => {
+              show(undefined);
+              choose(false);
+              select(undefined);
+              mark(false);
+              set('');
+            }}
+          >
+            Choose another backup
+          </button>
           <h2>Backup preview</h2>
           <p>Saved on {new Date(preview.exportedAt).toLocaleString()}</p>
           <Counts data={preview} />
@@ -209,8 +233,8 @@ export function Restore({
               </label>
               {!replace && (
                 <p>
-                  {combined.data.expenses.length - local.expenses.length} new expenses will be added.
-                  Your current records will stay as they are.{' '}
+                  {combined.data.expenses.length - local.expenses.length} new expenses will be
+                  added. Your current records will stay as they are.{' '}
                   {combined.conflicts > 0 &&
                     'If an entry has changed, the copy on this device will be kept.'}
                 </p>
@@ -222,21 +246,31 @@ export function Restore({
               This will erase your current records and put the contents of this file in their place.
             </p>
           )}
+          {local && local.expenses.length > 0 && (
+            <details className="schedule">
+              <summary>Save my current records first</summary>
+              <LocalBackup />
+            </details>
+          )}
           <Task
             label="Restore data"
             run={async () => {
               if (
                 (replace || recovery) &&
-                !(await ask('Replace all records on this device with the backup?', 'Replace records'))
+                !(await ask(
+                  'Replace all records on this device with the backup?',
+                  'Replace records',
+                ))
               )
                 return;
+              if (android) await drive.protectRestore();
               await restore(combined && !replace ? combined.data : preview);
             }}
           >
             {!local && (
               <p>
-                The backup password protects the file. Anyone with access to this device can open the
-                restored records.
+                The backup password protects the file. Anyone with access to this device can open
+                the restored records.
               </p>
             )}
           </Task>
