@@ -116,7 +116,7 @@ Install the signed update in place. Keep the original signing key, package name,
 - In Settings > Restore from a backup, choose View Google Drive backups or open a file. On a new phone, use Restore from backup on the welcome screen. Select a date, unlock locally, review counts and prefer merging. Save a separate local copy before replacing records. Keep the previous password when changing passwords.
 - Smart storage keeps the latest copy on 7 distinct backup days (4 for weekly, 12 for monthly), the latest copy from each of 4 completed weeks with backups (except monthly mode), 12 completed months with backups and every completed year with backups. Overlapping rules keep one file. There is no fixed file cap.
 - The cleanup index is local. Manual and initial copies, older SpendWise files and other devices are excluded. Disabling Smart storage, disconnecting, changing passwords or restoring retires the previous cleanup index. A drop of at least half compared with the last verified or staged count pauses uploads until reviewed. Check Settings > Save a backup > Google Drive backup.
-- A failed upload never starts cleanup. Eligible files go to Drive trash, never permanent deletion by this app. Lost passwords cannot be reset. A user who removes files from Drive can still lose backups.
+- A failed upload never starts cleanup. Eligible files go to Drive trash, never permanent deletion by this app. In Settings > Backup password, users can reset protection for future files with their phone screen lock. Earlier backups still need their original password or matching recovery code. A user who removes files from Drive can still lose backups.
 
 ## 6. Test before publishing
 
@@ -145,12 +145,12 @@ Gradle expects these files under the current user's home directory.
   signing-password.txt    Store and key password
 ```
 
-1. In `android/app/build.gradle`, increment the integer `versionCode` and update `versionName`. Keep the application ID and suffix unchanged. Release 1.3.3 uses code 8.
+1. In `android/app/build.gradle`, increment the integer `versionCode` and update `versionName`. Keep the application ID and suffix unchanged. Release 1.4.0 uses code 9.
 2. Match the version in `package.json` with the Android version. The Settings footer reads it automatically.
 3. Run the following commands, replacing the example version with your new version.
 
 ```powershell
-$version = '1.3.3'
+$version = '1.4.0'
 pnpm.cmd android:sync
 .\android\gradlew.bat -p android :app:assembleRelease :app:signingReport
 if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }

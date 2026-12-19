@@ -24,6 +24,9 @@ type Status = Schedule & {
   cleanupError: boolean;
 };
 interface DrivePlugin {
+  verifyDevice(): Promise<void>;
+  pendingBackup(): Promise<{ contents: string }>;
+  verifyMigration(options: { encrypted: string; count: number }): Promise<void>;
   saveFile(options: { name: string; contents: string }): Promise<void>;
   connect(): Promise<Status>;
   status(): Promise<Status>;

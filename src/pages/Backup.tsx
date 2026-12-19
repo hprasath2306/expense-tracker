@@ -2,13 +2,14 @@ import { ChevronDown, HardDrive, Cloud } from 'lucide-react';
 import { dayLabel, money, sum } from '../utils/period';
 import { ask } from '../utils/confirm';
 import { confirmSecret } from '../utils/storage';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { check, download, merge, readBackup, type Ledger } from '../utils/storage';
-import { decryptBackup, encryptBackup } from '../utils/crypto';
+import { decryptBackup, encryptBackup, encryptWithKey } from '../utils/crypto';
 import { Task, Secret } from '../components/Privacy';
 import DriveHistory from '../components/DriveHistory';
-import { android, drive } from '../utils/drive';
+import { android, drive, commonKey, driveStatus } from '../utils/drive';
+import { BackupPassword } from '../components/BackupPassword';
 import DriveBackup from '../components/DriveBackup';
 
 export function Counts({ data }: { data: Ledger }) {
@@ -64,11 +65,22 @@ export function Backup() {
   );
 }
 function LocalBackup() {
+  const [mode, change] = useState(android ? 'loading' : 'legacy');
+  useEffect(() => {
+    if (android)
+      void driveStatus()
+        .then((s) => change(s.shared ? 'shared' : s.revision ? 'legacy' : 'setup'))
+        .catch(() => change('error'));
+  }, []);
   const { session, preferences } = useApp();
-  const [plain, toggle] = useState(false),
-    [password, set] = useState(''),
+  const [password, set] = useState(''),
     [again, repeat] = useState(''),
     [done, finish] = useState(false);
+  if (mode === 'loading') return null;
+  if (mode === 'error')
+    return <p role="alert">Could not read your backup settings. Please try again.</p>;
+  if (mode === 'setup') return <BackupPassword onSaved={() => change('shared')} />;
+
   return (
     <>
       <p>Save a copy of your records somewhere you can reach if you lose this phone.</p>
@@ -76,7 +88,8 @@ function LocalBackup() {
       <Task
         label="Download backup"
         run={async () => {
-          if (!plain) confirmSecret(password, again);
+          const key = android ? await commonKey() : undefined;
+          if (!key) confirmSecret(password, again);
           const b = {
             ...session.data,
             app: 'spendwise',
@@ -84,8 +97,8 @@ function LocalBackup() {
             exportedAt: new Date().toISOString(),
           };
           await download(
-            plain ? b : await encryptBackup(b, password),
-            plain ? 'json' : 'spendwise',
+            key ? await encryptWithKey(b, key) : await encryptBackup(b, password),
+            'spendwise',
           );
           set('');
           repeat('');
@@ -93,27 +106,17 @@ function LocalBackup() {
           await preferences({ last: Date.now(), snooze: 0 });
         }}
       >
-        <label>
-          Who can open the backup file?
-          <select
-            value={plain ? 'json' : 'protected'}
-            onChange={(e) => {
-              toggle(e.target.value === 'json');
-              finish(false);
-            }}
-          >
-            <option value="protected">Only someone with the password</option>
-            <option value="json">Anyone with the file (JSON)</option>
-          </select>
-        </label>
-        {plain ? (
-          <p className="warn">
-            This file has no password. Anyone who gets a copy can read all your expenses.
-          </p>
+        {mode === 'shared' ? (
+          <p>Your saved backup password protects this file.</p>
         ) : (
           <>
+            {android && (
+              <p>
+                For one password across backups, set up recovery in Settings under Backup password.
+              </p>
+            )}
             <p>
-              Choose a password of at least 12 characters for the file. You will need it to restore
+              Choose a password of at least 12 characters. Keep it safe. You will need it to restore
               this backup.
             </p>
             <Secret label="Backup password" value={password} set={set} />
@@ -142,6 +145,7 @@ export function Restore({
   hidden?: boolean;
 }) {
   const [file, select] = useState<File>();
+  const [useCode, toggleCode] = useState(false);
   const [password, set] = useState(''),
     [encrypted, mark] = useState(false);
   const [preview, show] = useState<ReturnType<typeof readBackup>>();
@@ -174,8 +178,11 @@ export function Restore({
             if (parsed?.app === 'spendwise-encrypted') {
               mark(true);
               if (!encrypted) return;
-              check(password, 'Enter the password for this backup.');
-              parsed = await decryptBackup(parsed, password);
+              check(
+                password,
+                useCode ? 'Enter your recovery code.' : 'Enter the password for this backup.',
+              );
+              parsed = await decryptBackup(parsed, password, useCode);
             }
             show(readBackup(parsed));
             set('');
@@ -189,14 +196,29 @@ export function Restore({
               onChange={(e) => {
                 select(e.target.files?.[0]);
                 set('');
+                toggleCode(false);
                 mark(false);
               }}
             />
           </label>
           {encrypted ? (
             <>
-              <p>Enter the password you chose when you saved this file.</p>
-              <Secret label="Backup password" value={password} set={set} />
+              <p>Use the password or recovery code saved for this file.</p>
+              <Secret
+                label={useCode ? 'Recovery code' : 'Backup password'}
+                value={password}
+                set={set}
+              />
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  toggleCode(!useCode);
+                  set('');
+                }}
+              >
+                {useCode ? 'Use password' : 'Use recovery code'}
+              </button>
             </>
           ) : (
             <p>You can check the contents before changing any records.</p>

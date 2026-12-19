@@ -13,6 +13,7 @@ export default function DriveHistory({
   const [canLeave, allowLeave] = useState(false);
   const [email, account] = useState('');
   const [selected, select] = useState<string>();
+  const [useCode, toggleCode] = useState(false);
   const [password, edit] = useState('');
   const [limit, more] = useState(8);
   return (
@@ -68,6 +69,7 @@ export default function DriveHistory({
                   type="button"
                   aria-expanded={selected === file.id}
                   onClick={() => {
+                    toggleCode(false);
                     select(selected === file.id ? undefined : file.id);
                     edit('');
                   }}
@@ -87,15 +89,36 @@ export default function DriveHistory({
                     label="View backup details"
                     retryHint="If you still can't open it, try another backup."
                     run={async () => {
-                      check(password, 'Enter the password for this backup.');
+                      check(
+                        password,
+                        useCode
+                          ? 'Enter your recovery code.'
+                          : 'Enter the password for this backup.',
+                      );
                       const { contents } = await drive.download({
                         id: file.id,
                       });
-                      preview(readBackup(await decryptBackup(JSON.parse(contents), password)));
+                      preview(
+                        readBackup(await decryptBackup(JSON.parse(contents), password, useCode)),
+                      );
                       edit('');
                     }}
                   >
-                    <Secret label="Backup password" value={password} set={edit} />
+                    <Secret
+                      label={useCode ? 'Recovery code' : 'Backup password'}
+                      value={password}
+                      set={edit}
+                    />
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => {
+                        toggleCode(!useCode);
+                        edit('');
+                      }}
+                    >
+                      {useCode ? 'Use password' : 'Use recovery code'}
+                    </button>
                   </Task>
                 )}
               </div>

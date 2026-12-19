@@ -142,7 +142,7 @@ export async function rawCopy() {
   return { vault: await current(), legacy: legacy() };
 }
 export async function reset(old?: Entry) {
-  await disconnectDrive();
+  await disconnectDrive(true);
   const raw = legacy();
   await commit(old);
   cleanup(raw);
@@ -150,7 +150,7 @@ export async function reset(old?: Entry) {
 }
 export async function recover(copy: Awaited<ReturnType<typeof rawCopy>>, next?: Entry) {
   check(JSON.stringify(copy) === JSON.stringify(await rawCopy()), 'Data changed. Reload first.');
-  await disconnectDrive();
+  await disconnectDrive(true);
   await commit(copy.vault, next);
   cleanup(copy.legacy);
   localStorage.removeItem('expense-tracker-theme');

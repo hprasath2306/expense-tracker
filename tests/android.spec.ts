@@ -4,55 +4,7 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   page: p,
   browser,
 }) => {
-  await p.addInitScript(() => {
-    const methods = [
-      'status',
-      'connect',
-      'disconnect',
-      'configure',
-      'history',
-      'download',
-      'protectRestore',
-      'stage',
-    ].map((name) => ({
-      name,
-      rtype: 'promise',
-    }));
-    Object.assign(window, {
-      androidBridge: {},
-      Capacitor: {
-        PluginHeaders: [{ name: 'SpendWiseDrive', methods }],
-        async nativePromise(
-          _plugin: string,
-          method: string,
-          data: { encrypted: string; revision: string; now: boolean; resume: boolean },
-        ) {
-          if (method === 'connect') localStorage.setItem('connected', 'true');
-          if (method === 'disconnect') localStorage.removeItem('connected');
-          if (method === 'history')
-            return { files: [{ id: 'example', date: '2026-12-01T06:00:00Z' }] };
-          if (method === 'download') return { contents: localStorage.getItem('pending') };
-          if (method === 'configure') localStorage.setItem('options', JSON.stringify(data));
-          if (method === 'protectRestore') localStorage.setItem('protected', 'yes');
-          if (method === 'stage') {
-            if (data.resume) localStorage.removeItem('paused');
-            localStorage.setItem('pending', data.encrypted);
-            localStorage.setItem('rev', data.revision);
-            localStorage.setItem('now', String(data.now));
-          }
-          return {
-            ...JSON.parse(localStorage.getItem('options') || '{}'),
-            paused: !!localStorage.getItem('paused'),
-            connected: !!localStorage.getItem('connected'),
-            email: 'test@example.org',
-            revision: localStorage.getItem('rev'),
-            last: localStorage.getItem('rev') ? Date.now() : 0,
-            error: localStorage.getItem('driveError') || '',
-          };
-        },
-      },
-    });
-  });
+  await mockAndroid(p);
   const button = (name: string) => p.getByRole('button', { name, exact: true });
   await p.goto('/');
   await expect(p.getByText(/Moving from another phone/)).toBeVisible();
@@ -77,9 +29,16 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   await expect(local).toHaveAttribute('aria-expanded', 'false');
   await expect(cloud).toHaveAttribute('aria-expanded', 'false');
   await local.click();
-  await expect(button('Download backup')).toBeVisible();
+  await expect(button('Get recovery code')).toBeVisible();
+  await expect(p.locator('#backup-local select')).toHaveCount(0);
+  await button('Get recovery code').click();
+  await expect(p.getByRole('alert')).toContainText('12 characters');
+  await p.getByLabel('Backup password', { exact: true }).fill('test backup password');
+  await p.getByLabel('Confirm backup password').fill('different password');
+  await button('Get recovery code').click();
+  await expect(p.getByRole('alert')).toContainText('Entries do not match');
   await cloud.click();
-  await expect(button('Download backup')).toHaveCount(0);
+  await expect(button('Get recovery code')).toHaveCount(0);
   await expect(local).toHaveAttribute('aria-expanded', 'false');
   await cloud.click();
   await expect(cloud).toHaveAttribute('aria-expanded', 'false');
@@ -87,24 +46,24 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   await button('Connect Google Drive').click();
   const disconnect = button('Disconnect and stop backups');
   await expect(disconnect).toHaveCount(0);
-  await p.getByLabel('Drive backup password', { exact: true }).fill('short');
-  await button('Turn on daily backup').click();
+  await p.getByLabel('Backup password', { exact: true }).fill('short');
+  await button('Get recovery code').click();
   await expect(p.getByRole('alert')).toContainText('12 characters');
   await expect(disconnect).toHaveCount(0);
   const secret = 'sample backup only';
-  await p.getByLabel('Drive backup password', { exact: true }).fill(secret);
-  await p.getByLabel('Confirm Drive backup password').fill(secret);
+  await p.getByLabel('Backup password', { exact: true }).fill(secret);
+  await p.getByLabel('Confirm backup password').fill(secret);
+  await button('Get recovery code').click();
+  const code = await p.locator('.recovery-code').innerText();
+  await button('I saved my code').click();
   await button('Turn on daily backup').click();
   await expect(button('Back up now')).toBeVisible();
-  const history = p.getByRole('link', { name: 'Backup history and restore' });
+  await expect(p.locator('[href="/settings/restore"]')).toHaveCount(0);
   const schedule = p.locator('.drive-actions summary');
-  await expect(history).toHaveAttribute('href', '/settings/restore');
   await expect(schedule).toHaveText('Backup settings');
-  for (const row of [history, schedule]) {
-    const height = await row.evaluate((el) => el.getBoundingClientRect().height);
-    expect(height).toBeGreaterThanOrEqual(44);
-    expect(height).toBeLessThanOrEqual(56);
-  }
+  const height = await schedule.evaluate((el) => el.getBoundingClientRect().height);
+  expect(height).toBeGreaterThanOrEqual(44);
+  expect(height).toBeLessThanOrEqual(56);
   await expect(p.locator('.drive-backup')).toHaveCSS('border-bottom-width', '0px');
   await expect(p.locator('.backup-options > section:last-child')).toHaveCSS(
     'border-bottom-width',
@@ -112,6 +71,8 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   );
   const pending = () => p.evaluate(() => localStorage.getItem('pending')!);
   const initial = await pending();
+  expect(JSON.parse(initial).version).toBe(2);
+  expect(initial).not.toContain(code.replaceAll('-', ''));
   expect(JSON.parse(initial).app).toBe('spendwise-encrypted');
   expect(initial).not.toContain('Sample lunch');
   expect(initial).not.toContain(secret);
@@ -138,19 +99,54 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
     buffer: Buffer.from(copy),
   });
   await other.getByText('View backup').click();
-  await other.getByLabel('Backup password').fill(secret);
+  await other.getByText('Use recovery code').click();
+  await other
+    .getByLabel('Recovery code', { exact: true })
+    .fill(code.toLowerCase().replaceAll('-', ''));
+
   await other.getByText('View backup details').click();
   await expect(other.getByText(/2 expenses/)).toBeVisible();
   await other.close();
   await settings();
   await cloud.click();
   await p.getByText('Backup settings', { exact: true }).click();
+  const saveSettings = button('Save backup settings');
+  await expect(saveSettings).toHaveCount(0);
+  await p.getByLabel('Older backups').selectOption('smart');
+  await expect(saveSettings).toBeVisible();
+  await p.getByLabel('Older backups').selectOption('all');
+  await expect(saveSettings).toHaveCount(0);
+  await p.getByLabel('Preferred time').fill('17:30');
+  await expect(saveSettings).toBeVisible();
+  await p.getByLabel('Preferred time').fill('06:00');
+  await expect(saveSettings).toHaveCount(0);
   await p.getByLabel('Backup frequency').selectOption('weekly');
   await p.getByLabel('Preferred time').fill('19:15');
   await p.getByLabel('Older backups').selectOption('smart');
   await button('Save backup settings').click();
   await expect(p.getByText('Weekly \u00b7 19:15')).toBeVisible();
-  await p.getByText('Backup history and restore').click();
+  await expect(saveSettings).toHaveCount(0);
+  await p.getByLabel('Backup frequency').selectOption('manual');
+  await expect(saveSettings).toBeVisible();
+  await p.getByLabel('Backup frequency').selectOption('weekly');
+  await expect(p.getByLabel('Older backups')).toHaveValue('smart');
+  await expect(saveSettings).toHaveCount(0);
+  await button('Back').click();
+
+  await p.locator('[href="/settings/password"]').click();
+  await button('Forgot password?').click();
+  await p.getByLabel('New backup password').fill('new password sample');
+  await p.getByLabel('Confirm backup password').fill('new password sample');
+  await button('Get recovery code').click();
+  await expect(p.getByRole('alert')).toContainText('Verification cancelled');
+  await button('Use current password').click();
+  await p.getByLabel('Current backup password').fill(secret);
+  await button('Get recovery code').click();
+  await button('I saved my code').click();
+  await expect(p.getByRole('alert')).toContainText('Password unchanged');
+  expect(await pending()).toBe(copy);
+  await button('Back').click();
+  await p.locator('[href="/settings/restore"]').click();
   await button('View Google Drive backups').click();
   await p
     .getByRole('button', { name: /View backup/ })
@@ -213,4 +209,138 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   await p.goto('/');
   await add('After disconnect');
   expect(await pending()).toBe(resumed);
+});
+
+async function mockAndroid(p: import('@playwright/test').Page) {
+  await p.addInitScript(() => {
+    const methods = [
+      'status',
+      'connect',
+      'disconnect',
+      'configure',
+      'history',
+      'download',
+      'protectRestore',
+      'stage',
+      'verifyMigration',
+      'verifyDevice',
+      'pendingBackup',
+    ].map((name) => ({
+      name,
+      rtype: 'promise',
+    }));
+    Object.assign(window, {
+      androidBridge: {},
+      Capacitor: {
+        PluginHeaders: [{ name: 'SpendWiseDrive', methods }],
+        async nativePromise(
+          _plugin: string,
+          method: string,
+          data: { encrypted: string; revision: string; now: boolean; resume: boolean },
+        ) {
+          if (method === 'verifyMigration') {
+            if (!localStorage.getItem('online')) throw new Error('Password unchanged.');
+            localStorage.setItem('verified', data.encrypted);
+          }
+          if (method === 'verifyDevice' && !localStorage.getItem('unlock'))
+            throw new Error('Verification cancelled.');
+          if (method === 'connect') localStorage.setItem('connected', 'true');
+          if (method === 'disconnect') localStorage.removeItem('connected');
+          if (method === 'history')
+            return { files: [{ id: 'example', date: '2026-12-01T06:00:00Z' }] };
+          if (method === 'download' || method === 'pendingBackup')
+            return { contents: localStorage.getItem('pending') };
+          if (method === 'configure') localStorage.setItem('options', JSON.stringify(data));
+          if (method === 'protectRestore') localStorage.setItem('protected', 'yes');
+          if (method === 'stage') {
+            if (data.resume) localStorage.removeItem('paused');
+            localStorage.setItem('pending', data.encrypted);
+            localStorage.setItem('rev', data.revision);
+            localStorage.setItem('now', String(data.now));
+          }
+          return {
+            ...JSON.parse(localStorage.getItem('options') || '{}'),
+            paused: !!localStorage.getItem('paused'),
+            connected: !!localStorage.getItem('connected'),
+            email: 'test@example.org',
+            revision: localStorage.getItem('rev'),
+            last: localStorage.getItem('rev') ? Date.now() : 0,
+            error: localStorage.getItem('driveError') || '',
+          };
+        },
+      },
+    });
+  });
+}
+
+test('existing Drive users keep their old setup until a new copy is verified', async ({
+  page: p,
+}) => {
+  await mockAndroid(p);
+  await p.goto('/');
+  const button = (name: string) => p.getByRole('button', { name, exact: true });
+  await button('Get started').click();
+  await p.locator('.fab').click();
+  await p.locator('input[type=number]').fill('157');
+  await p.locator('.btn-primary').click();
+  await button('Settings').click();
+  const old = 'previous test password';
+  await p.evaluate(async (password) => {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const base = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(password),
+      'PBKDF2',
+      false,
+      ['deriveKey'],
+    );
+    const key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' },
+      base,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt'],
+    );
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('SpendWiseBackup');
+      request.onupgradeneeded = () => request.result.createObjectStore('keys');
+      request.onsuccess = () => {
+        const tx = request.result.transaction('keys', 'readwrite');
+        tx.objectStore('keys').put({ key, salt: btoa(String.fromCharCode(...salt)) }, 'drive');
+        tx.oncomplete = () => {
+          request.result.close();
+          resolve();
+        };
+        tx.onabort = () => reject(tx.error);
+      };
+    });
+    localStorage.setItem('options', JSON.stringify({ mode: 'weekly', time: '19:15', smart: true }));
+    localStorage.setItem('rev', 'old');
+    localStorage.setItem('connected', 'true');
+  }, old);
+  await p.reload();
+  const pending = () => p.evaluate(() => JSON.parse(localStorage.getItem('pending') || '{}'));
+  await expect.poll(async () => (await pending()).version).toBe(1);
+  await p.locator('[href="/settings/password"]').click();
+  await p.getByLabel('Current backup password').fill(old);
+  await p.getByLabel('New backup password').fill('my new backup password');
+  await p.getByLabel('Confirm backup password').fill('my new backup password');
+  await button('Get recovery code').click();
+  await button('I saved my code').click();
+  await expect(p.getByRole('alert')).toContainText('Password unchanged');
+  expect((await pending()).version).toBe(1);
+  await p.evaluate(() => localStorage.setItem('online', 'yes'));
+  await button('I saved my code').click();
+  await expect(p.getByText(/new copy was verified/)).toBeVisible();
+  const verified = await p.evaluate(() => JSON.parse(localStorage.getItem('verified')!));
+  expect(verified.version).toBe(2);
+  await button('Back').click();
+  await p.locator('[href="/settings/backup"]').click();
+  await p.getByRole('button', { name: /Local backup/ }).click();
+  await expect(button('Download backup')).toBeVisible();
+  await expect(p.locator('input[type=password]')).toHaveCount(0);
+  await p.getByRole('button', { name: /Google Drive backup/ }).click();
+  await expect(p.getByText(/Weekly.*19:15/)).toBeVisible();
+  await button('Back up now').click();
+  await expect.poll(async () => (await pending()).salt).toBe(verified.salt);
 });

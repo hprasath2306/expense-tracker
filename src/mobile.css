@@ -836,17 +836,8 @@ body:has(.modal-overlay) {
 .backup-options > section + section {
   border-top: 1px solid var(--border);
 }
-.drive-actions {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-}
-.panel .drive-actions details {
+.panel details.drive-actions {
   padding: 0;
-  border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0 0 16px 16px;
-  background: transparent;
 }
 .panel .drive-actions .drive-action {
   display: flex;
@@ -878,7 +869,7 @@ body:has(.modal-overlay) {
 .drive-action svg:last-child {
   color: var(--text-secondary);
 }
-.drive-actions details[open] > summary svg:last-child {
+.drive-actions[open] > summary svg:last-child {
   transform: rotate(180deg);
 }
 .drive-preferences {
@@ -1174,4 +1165,15 @@ input::placeholder {
 }
 .panel a.support-email {
   color: white;
+}
+
+.recovery-code {
+ display:block;
+ padding:1rem;
+ font-size:1.1rem;
+ line-height:1.75;
+ overflow-wrap:anywhere;
+ border:1px solid currentColor;
+ border-radius:12px;
+ user-select:all;
 }

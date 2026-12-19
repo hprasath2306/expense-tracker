@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, History, SlidersHorizontal } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { drive, driveStatus, disconnectDrive, snapshot } from '../utils/drive';
 import { frequencies, type Schedule } from '../utils/android';
-import { confirmSecret } from '../utils/storage';
+import { BackupPassword } from './BackupPassword';
 import { ask } from '../utils/confirm';
-import { Secret, Task } from './Privacy';
+import { Task } from './Privacy';
 
 type State = Awaited<ReturnType<typeof driveStatus>>;
 function Options({ initial, update }: { initial: State; update: (s: State) => void }) {
@@ -14,14 +13,21 @@ function Options({ initial, update }: { initial: State; update: (s: State) => vo
   const [mode, frequency] = useState(initial.mode ?? 'daily');
   const [time, at] = useState(initial.time ?? '06:00');
   const [smart, rotate] = useState(initial.smart ?? false);
-  const [password, edit] = useState('');
-  const [repeat, confirm] = useState('');
   const manual = mode === 'manual';
-  const changed = mode !== initial.mode || time !== initial.time || smart !== initial.smart;
+  const schedule = {
+    mode,
+    time: manual ? (initial.time ?? '06:00') : time,
+    smart: !manual && smart,
+  };
+  const changed =
+    mode !== (initial.mode ?? 'daily') ||
+    schedule.time !== (initial.time ?? '06:00') ||
+    schedule.smart !== (initial.smart ?? false);
   const [saved, notice] = useState(false);
   return (
     <Task
       secondary={initial.enabled}
+      showSubmit={!initial.enabled || changed}
       label={
         initial.enabled
           ? 'Save backup settings'
@@ -32,12 +38,10 @@ function Options({ initial, update }: { initial: State; update: (s: State) => vo
               : 'Start backups'
       }
       run={async () => {
-        if (!initial.enabled) confirmSecret(password, repeat);
-        await drive.configure({ mode, time, smart: !manual && smart });
-        if (!initial.enabled) await snapshot(session, true, password);
+        await drive.configure(schedule);
+        if (!initial.enabled) await snapshot(session, true);
         else if (!manual) await snapshot(session);
-        edit('');
-        confirm('');
+
         update(await driveStatus());
         notice(true);
       }}
@@ -48,7 +52,6 @@ function Options({ initial, update }: { initial: State; update: (s: State) => vo
           value={mode}
           onChange={(e) => {
             frequency(e.target.value as Schedule['mode']);
-            if (e.target.value === 'manual') rotate(false);
             notice(false);
           }}
         >
@@ -104,16 +107,6 @@ function Options({ initial, update }: { initial: State; update: (s: State) => vo
           ) : (
             <p>No automatic cleanup. You can remove files yourself in Drive.</p>
           )}
-        </>
-      )}
-      {!initial.enabled && (
-        <>
-          <p>
-            Choose a password of at least 12 characters. Save it somewhere safe. You need it to
-            restore these backups and we cannot reset it.
-          </p>
-          <Secret label="Drive backup password" value={password} set={edit} />
-          <Secret label="Confirm Drive backup password" value={repeat} set={confirm} />
         </>
       )}
       {saved && !changed && <p role="status">Backup settings saved.</p>}
@@ -218,37 +211,30 @@ export default function DriveBackup() {
                           ))
                         )
                           return;
-                        await snapshot(session, true, undefined, state.paused);
+                        await snapshot(session, true, state.paused);
                         set(await driveStatus());
                       }}
                     />
                   )}
                 </>
               )}
-              <div className="drive-actions">
-                <Link className="drive-action" state={{ settings: true }} to="/settings/restore">
-                  <History size={20} aria-hidden="true" />
-                  <span>Backup history and restore</span>
-                  <ChevronRight size={18} aria-hidden="true" />
-                </Link>
-                {state.enabled && (
-                  <details>
-                    <summary className="drive-action">
-                      <SlidersHorizontal size={20} aria-hidden="true" />
-                      <span>Backup settings</span>
-                      <ChevronDown size={18} aria-hidden="true" />
-                    </summary>
-                    <div className="drive-preferences">
-                      <Options initial={state} update={set} />
-                      <p>
-                        To change your backup password, disconnect and set up backups again. Keep the
-                        old password to open earlier copies.
-                      </p>
-                    </div>
-                  </details>
-                )}
-              </div>
-              {!state.enabled && <Options initial={state} update={set} />}
+              {state.enabled ? (
+                <details className="drive-actions">
+                  <summary className="drive-action">
+                    <SlidersHorizontal size={20} aria-hidden="true" />
+                    <span>Backup settings</span>
+                    <ChevronDown size={18} aria-hidden="true" />
+                  </summary>
+                  <div className="drive-preferences">
+                    <Options initial={state} update={set} />
+                    <p>Manage your password and recovery code in Settings under Backup password.</p>
+                  </div>
+                </details>
+              ) : !state.shared ? (
+                <BackupPassword onSaved={() => set({ ...state, shared: true })} />
+              ) : (
+                <Options initial={state} update={set} />
+              )}
               {state.enabled && (
                 <Task
                   secondary

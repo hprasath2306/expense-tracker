@@ -113,7 +113,9 @@ test('encrypted ledger and portable backup, unlock and reset', async ({ page: p,
   const downloaded = p.waitForEvent('download');
   await click(p, 'Download backup');
   const file = await downloaded;
+  expect(file.suggestedFilename()).toMatch(/[.]spendwise$/);
   const path = await file.path();
+  expect(JSON.parse(await readFile(path, 'utf8')).app).toBe('spendwise-encrypted');
   expect(await readFile(path, 'utf8')).not.toContain('Sample receipt');
   const other = await browser.newPage();
   await other.goto('http://127.0.0.1:4329/');
@@ -290,13 +292,11 @@ test('hidden amounts stay private when previewing a saved file', async ({ page: 
     version: 1,
     exportedAt: new Date().toISOString(),
   };
-  await p
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'saved.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(backup)),
-    });
+  await p.locator('input[type=file]').setInputFiles({
+    name: 'saved.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
   await click(p, 'View backup');
   await expect(p.locator('.backup-preview strong')).toHaveText('\u20b9 \u2022\u2022\u2022\u2022');
   await click(p, 'Choose another backup');

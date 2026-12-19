@@ -35,16 +35,16 @@ SpendHush has no central copy of your expenses. **If you lose your phone or clea
 
 Open **Settings → Save a backup** and choose either option.
 
-- **Local backup** lets you save a file yourself. Choose password protection and keep a copy somewhere you can reach without your phone. You can set a reminder in Settings.
+- **Local backup** lets you save a file yourself. Set a password and keep a copy somewhere you can reach without your phone. You can set a reminder in Settings.
 - **Google Drive backup** saves an encrypted copy to your own Google Drive. Connect your account, choose a backup password and select daily, every three days, weekly, monthly or manual backups. You can choose a preferred time or tap **Back up now**.
 
 Automatic backups skip empty or unchanged records. Android may delay an upload until the phone has internet or enough battery power. Check **Last verified upload** to see when the last copy reached Drive.
 
-**Keep the backup password somewhere safe.** SpendHush cannot reset it. The password protects the backup file. Use your phone’s screen lock to protect the records visible in the app.
+**Keep the backup password somewhere safe.** On Android, choose **Settings → Backup password** to use one password for local and Drive backups. Write down the recovery code and store it separately. An existing Drive setup continues unchanged until you opt in. If you forget the password, choose **Use recovery code** during restore. If your records are still on your phone, choose **Forgot password→** and confirm your screen lock to set a new password for future backups. Older copies need the password or code used when they were created. Support cannot unlock them. The password protects the backup file. Use your phone’s screen lock to protect the records visible in the app.
 
 ### What if I delete an expense by mistake?
 
-If you use Drive, open **Settings → Save a backup → Google Drive backup** and tap **Backup history and restore**. For a local file, open **Settings → Restore from a backup**. Choose a copy from before the deletion and tap **View backup**. If asked, enter its password and tap **View backup details**. Check the expense count, dates and total before tapping **Restore backup**. Choose **Keep my records and add new ones** to bring back missing expenses while keeping newer entries.
+Open **Settings → Restore from a backup**. Select **View Google Drive backups** or choose a local file. Choose a copy from before the deletion and tap **View backup**. If asked, enter its password and tap **View backup details**. Check the expense count, dates and total before tapping **Restore backup**. Choose **Keep my records and add new ones** to bring back missing expenses while keeping newer entries.
 
 Restoring a backup leaves the saved copy in Drive. If your expense count drops by half or more, SpendHush pauses Drive backups so you can review what happened.
 

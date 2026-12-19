@@ -14,12 +14,21 @@ import org.json.JSONObject;
 
 @CapacitorPlugin(name="SpendWiseDrive")
 public class DrivePlugin extends Plugin {
+    private PluginCall verification;
+    private ActivityResultLauncher<android.content.Intent> unlock;
     private PluginCall login;
     private PluginCall export;
     private ActivityResultLauncher<String> picker;
     private ActivityResultLauncher<IntentSenderRequest> launcher;
 
     @Override public void load() {
+        unlock = bridge.registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+            PluginCall call = verification;
+            verification = null;
+            if (call == null) return;
+            if (result.getResultCode() == android.app.Activity.RESULT_OK) call.resolve();
+            else call.reject("Phone verification cancelled.");
+        });
         picker = bridge.registerForActivityResult(new ActivityResultContracts.CreateDocument("application/octet-stream"),
             uri -> {
                 PluginCall call = export;
@@ -178,6 +187,92 @@ public class DrivePlugin extends Plugin {
         });
     }
 
+
+    @PluginMethod public void verifyDevice(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (verification != null) { call.reject("Verification already started."); return; }
+            try {
+                var manager = getContext().getSystemService(android.app.KeyguardManager.class);
+                if (!manager.isDeviceSecure()) {
+                    call.reject("Set up a phone screen lock first."); return;
+                }
+                var intent = manager.createConfirmDeviceCredentialIntent("SpendHush", "Confirm your screen lock to reset your backup password.");
+                if (intent == null) { call.reject("Screen lock unavailable."); return; }
+                verification = call;
+                unlock.launch(intent);
+            } catch (RuntimeException e) {
+                verification = null;
+                call.reject("Could not verify your phone screen lock.");
+            }
+        });
+    }
+
+    @PluginMethod public void pendingBackup(PluginCall call) {
+        synchronized (BackupWorker.STATE) {
+            try {
+                byte[] bytes = BackupWorker.pending(getContext()).readFully();
+                if (!DriveApi.digest(bytes).equals(BackupWorker.prefs(getContext()).getString("hash","")))
+                    throw new IOException();
+                JSObject out = new JSObject();
+                out.put("contents", new String(bytes, StandardCharsets.UTF_8));
+                call.resolve(out);
+            } catch (Exception e) { call.reject("Cannot check your old password. Use Forgot password to verify your phone."); }
+        }
+    }
+
+    private static void checkBox(JSONObject box) throws Exception {
+        for (String field : new String[]{"salt","iv","ciphertext"}) {
+            if (!(box.get(field) instanceof String) || box.getString(field).isEmpty()) throw new IOException();
+        }
+    }
+
+    private static JSONObject validate(String encrypted) throws Exception {
+        JSONObject box = new JSONObject(encrypted);
+        if (!"spendwise-encrypted".equals(box.getString("app"))) throw new IOException();
+        checkBox(box);
+        if (box.getInt("version") == 2 && box.length() == 7) {
+            for (String name : new String[]{"passwordBox","recoveryBox"}) {
+                JSONObject wrapper = box.getJSONObject(name);
+                if (wrapper.length() != 3) throw new IOException();
+                checkBox(wrapper);
+            }
+        } else if (box.getInt("version") != 1 || box.length() != 5) throw new IOException();
+        return box;
+    }
+
+    // Make a separate verified copy before switching keys. Keep the previous
+    // staged file intact so a failed or interrupted switch can still use it.
+    @PluginMethod public void verifyMigration(PluginCall call) {
+        bridge.execute(() -> {
+            synchronized (BackupWorker.UPLOAD) {
+                try {
+                    String encrypted = call.getString("encrypted");
+                    if (validate(encrypted).getInt("version") != 2) throw new IOException();
+                    int count = call.getInt("count",0);
+                    SharedPreferences p = BackupWorker.prefs(getContext());
+                    String session = p.getString("session","");
+                    String batch = p.getString("batch","");
+                    if (session.isEmpty() || count <= 0 || p.getBoolean("paused",false) ||
+                        Retention.risky(Math.max(p.getInt("verifiedCount",0),p.getInt("count",0)),count))
+                        throw new IOException();
+                    DriveApi api = BackupWorker.authorize(getContext(),p);
+                    if (!session.equals(p.getString("session",""))) throw new IOException();
+                    api.upload(encrypted.getBytes(StandardCharsets.UTF_8));
+                    synchronized (BackupWorker.STATE) {
+                        if (!session.equals(p.getString("session","")) || !batch.equals(p.getString("batch",""))
+                            || p.getBoolean("paused",false)) throw new IOException();
+                        var edit = protect(p.edit()).putLong("last",System.currentTimeMillis())
+                            .putInt("verifiedCount",count).remove("error");
+                        // Suppress a stale queued upload. The next edit stages a fresh snapshot.
+                        edit.putString("uploaded",p.getString("revision","")).remove("requested");
+                        if (!edit.commit()) throw new IOException();
+                    }
+                    call.resolve();
+                } catch (Exception e) { call.reject("Password unchanged. Could not verify the new Drive backup. Check your connection and Drive settings, then retry."); }
+            }
+        });
+    }
+
     @PluginMethod public void stage(PluginCall call) {
         try {
             synchronized (BackupWorker.STATE) {
@@ -195,11 +290,7 @@ public class DrivePlugin extends Plugin {
                 }
                 if (count == 0) { call.resolve(); return; }
                 if (count < 0 || revision == null || encrypted == null) throw new IOException();
-                JSONObject box = new JSONObject(encrypted);
-                if (!"spendwise-encrypted".equals(box.getString("app")) || box.length() != 5 ||
-                    box.getInt("version") != 1 || box.getString("ciphertext").isEmpty() ||
-                    box.getString("iv").isEmpty() || box.getString("salt").isEmpty())
-                    throw new IOException();
+                JSONObject box = validate(encrypted);
                 byte[] bytes = encrypted.getBytes(StandardCharsets.UTF_8);
                 AtomicFile file = BackupWorker.pending(getContext());
                 FileOutputStream stream = file.startWrite();

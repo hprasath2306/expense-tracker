@@ -119,15 +119,17 @@ export function Questions() {
       <details>
         <summary>What if I forgot my backup password?</summary>
         <p>
-          We cannot reset it or open a locked backup. If you can still see your expenses, save a new
-          backup with a new password now. Keep the old file in case you remember its password.
+          When opening a backup, choose Use recovery code if you saved one for that file. Older
+          files without recovery need their original password.
         </p>
         {android && (
           <p>
-            To set a new Drive password, disconnect Drive and set up backups again. The new password
-            only opens new backups.
+            Still have your records? In Settings, choose Backup password, then Forgot password.
+            Confirm your phone screen lock to protect future copies. Keep older passwords and codes
+            for older files.
           </p>
         )}
+        <p>Support cannot open encrypted files. Never share a password or recovery code.</p>
       </details>
       <details>
         <summary>Why hasn't my automatic backup happened?</summary>
@@ -158,8 +160,8 @@ export function Questions() {
         <summary>Can anyone else see my expenses?</summary>
         <p>
           Anyone who can open SpendHush on your unlocked device can see your records. Use a screen
-          lock. Anyone with an unprotected JSON backup can read it, so choose a password when saving
-          a copy.
+          lock. New backup files require a password. Anyone with an older unprotected JSON file can
+          read it.
         </p>
         {android && (
           <p>

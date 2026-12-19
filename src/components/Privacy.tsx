@@ -43,6 +43,7 @@ export function Task({
   run,
   danger = false,
   secondary = false,
+  showSubmit = true,
   retryHint,
   children,
 }: {
@@ -50,6 +51,7 @@ export function Task({
   run: () => Promise<unknown>;
   danger?: boolean;
   secondary?: boolean;
+  showSubmit?: boolean;
   retryHint?: string;
   children?: ReactNode;
 }) {
@@ -60,7 +62,7 @@ export function Task({
     <form
       onSubmit={async (e) => {
         e.preventDefault();
-        if (busy) return;
+        if (busy || !showSubmit) return;
         setBusy(true);
         setError('');
         try {
@@ -81,12 +83,16 @@ export function Task({
           {repeated && retryHint && ' ' + retryHint}
         </p>
       )}
-      <button
-        className={secondary ? 'btn-secondary' : danger ? 'btn-primary destructive' : 'btn-primary'}
-        disabled={busy}
-      >
-        {busy ? 'Working...' : label}
-      </button>
+      {showSubmit && (
+        <button
+          className={
+            secondary ? 'btn-secondary' : danger ? 'btn-primary destructive' : 'btn-primary'
+          }
+          disabled={busy}
+        >
+          {busy ? 'Working...' : label}
+        </button>
+      )}
     </form>
   );
 }
@@ -118,11 +124,12 @@ export function Privacy() {
         <summary>Why does a backup need its own password?</summary>
         <p>
           A backup is a separate file you can take to another phone. Use the password you chose when
-          saving the file to open it later.
+          saving the file to open it later. If you saved a recovery code for that backup, you can
+          use it instead.
         </p>
         <p>
-          Anyone can read a backup saved without a password. If you choose a cloud folder, the
-          folder may copy the file online.
+          New backup files always require a password. Keep older unprotected files private. Anyone
+          with a copy can read them.
         </p>
       </details>
       <details>

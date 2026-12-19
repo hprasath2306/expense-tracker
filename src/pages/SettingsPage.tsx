@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  KeyRound,
   ShieldCheck,
   CircleHelp,
   Mail,
@@ -23,7 +24,9 @@ import { android, driveIsHealthy, driveStatus } from '../utils/drive';
 import { version } from '../../package.json';
 import { Contact, Questions } from './Support';
 
+import { BackupPassword } from '../components/BackupPassword';
 const titles = {
+  password: 'Backup password',
   faq: 'Frequently asked questions',
   contact: 'Contact support',
   appearance: 'Appearance',
@@ -251,6 +254,13 @@ export default function SettingsPage() {
                         : last
                 }
               />
+              {android && (
+                <Row
+                  to="password"
+                  icon={KeyRound}
+                  detail="Set up recovery or change your password"
+                />
+              )}
               <Row
                 to="restore"
                 icon={Upload}
@@ -333,6 +343,7 @@ export default function SettingsPage() {
       )}
       {tab === 'privacy' && <Privacy />}
       {tab === 'storage' && <Storage />}
+      {tab === 'password' && android && <BackupPassword />}
       {tab === 'backup' && <Backup />}
       {tab === 'delete' && <Delete />}
       {tab === 'restore' && <RestoreSettings />}

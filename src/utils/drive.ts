@@ -2,19 +2,23 @@ import { android, drive } from './android';
 export { android, drive } from './android';
 import Dexie, { type Table } from 'dexie';
 import type { Session } from './database';
-import { derive, random, seal } from './crypto';
+import { type BackupKey, decryptBackup, encryptWithKey, verifyPassword } from './crypto';
 import { check } from './storage';
 
-type Material = { key: CryptoKey; salt: string };
 const vault = new Dexie('SpendWiseBackup') as Dexie & {
-  keys: Table<Material, string>;
+  keys: Table<BackupKey, string>;
 };
 vault.version(1).stores({ keys: '' });
+export function commonKey() {
+  return vault.keys.get('common');
+}
 export async function driveStatus() {
   const status = await drive.status();
+  const shared = !!(await commonKey());
   return {
     ...status,
-    enabled: status.connected && !!status.revision && !!(await vault.keys.get('drive')),
+    shared,
+    enabled: status.connected && !!status.revision && (shared || !!(await vault.keys.get('drive'))),
   };
 }
 
@@ -46,25 +50,23 @@ function enqueue(task: () => Promise<void>) {
   pending = result.catch(() => {});
   return result;
 }
-export async function disconnectDrive() {
+export async function disconnectDrive(erase = false) {
   if (!android) return;
   await enqueue(async () => {
     await drive.disconnect();
-    await vault.keys.clear();
+    if (erase) await vault.keys.clear();
+    else await vault.keys.delete('drive');
   });
 }
-export function snapshot(session: Session, now = false, password?: string, resume = false) {
+export function snapshot(session: Session, now = false, resume = false) {
   if (!android) return Promise.resolve();
   return enqueue(async () => {
     const status = await drive.status();
     if (!status.connected) return;
     if (now) check(session.data.expenses.length, 'Add or restore expenses before backing up.');
-    if (password) {
-      const salt = random();
-      const key = await derive(password, salt, ['encrypt']);
-      await vault.keys.put({ key, salt }, 'drive');
-    }
-    const material = await vault.keys.get('drive');
+    if (!now && !status.revision) return;
+    const material = (await commonKey()) ?? (await vault.keys.get('drive'));
+    if (now) check(material, 'Set up a backup password first.');
     if (!material) return;
     if (status.paused && !resume) return;
     const count = session.data.expenses.length;
@@ -84,18 +86,39 @@ export function snapshot(session: Session, now = false, password?: string, resum
       (status.mode === 'manual' || (revision === status.revision && status.hasCount !== false))
     )
       return;
-    const payload = {
-      ...session.data,
-      app: 'spendwise',
-      version: 1,
-      exportedAt: new Date().toISOString(),
-    };
-    const box = await seal(payload, material.key, material.salt, 'backup');
-    const encrypted = JSON.stringify({
-      app: 'spendwise-encrypted',
-      version: 1,
-      ...box,
-    });
+    const encrypted = await encodeSnapshot(session, material);
     await drive.stage({ encrypted, revision, count, resume, now });
+  });
+}
+async function encodeSnapshot(session: Session, material: BackupKey) {
+  return JSON.stringify(
+    await encryptWithKey(
+      { ...session.data, app: 'spendwise', version: 1, exportedAt: new Date().toISOString() },
+      material,
+    ),
+  );
+}
+export async function checkCurrent(password: string) {
+  const saved = await commonKey();
+  if (saved?.wrappers) await verifyPassword(saved.wrappers.passwordBox, password);
+  else await decryptBackup(JSON.parse((await drive.pendingBackup()).contents), password);
+}
+export function activate(session: Session, material: BackupKey) {
+  return enqueue(async () => {
+    const status = await drive.status();
+    if (status.connected && status.revision) {
+      check(
+        !status.paused && session.data.expenses.length,
+        'Review your records and resume Drive backups before changing your password.',
+      );
+      await drive.verifyMigration({
+        encrypted: await encodeSnapshot(session, material),
+        count: session.data.expenses.length,
+      });
+    }
+    await vault.transaction('rw', vault.keys, async () => {
+      await vault.keys.put(material, 'common');
+      await vault.keys.delete('drive');
+    });
   });
 }
