@@ -359,8 +359,7 @@ test('protection overview survives reopening, code replacement and verified rese
   const protection = p.getByText('Password protection is active');
   await p.goto('/');
   await button('Get started').click();
-  await button('Settings').click();
-  await p.locator('[href="/settings/password"]').click();
+  await p.getByRole('link', { name: 'Set backup password' }).click();
   const original = 'only for this test';
   await p.getByLabel('Backup password', { exact: true }).fill(original);
   await p.getByLabel('Confirm backup password').fill(original);
@@ -368,6 +367,11 @@ test('protection overview survives reopening, code replacement and verified rese
   const code = await p.locator('.recovery-code').innerText();
   await button('I saved my code').click();
   await expect(protection).toBeVisible();
+  await button('Back').click();
+  await expect(p.locator('.summary-card')).toBeVisible();
+  await expect(p.locator('.password-nudge')).toHaveCount(0);
+  await button('Settings').click();
+  await p.locator('[href="/settings/password"]').click();
   await p.reload();
   await expect(protection).toBeVisible();
   await expect(p.locator('input[type=password]')).toHaveCount(0);
@@ -402,4 +406,63 @@ test('protection overview survives reopening, code replacement and verified rese
   await p.getByLabel('Current backup password').fill('changed test password');
   await button('Generate new code').click();
   await expect(button('I saved my code')).toBeVisible();
+});
+
+test('backup password reminder can be snoozed and sorting stays unboxed', async ({ page: p }) => {
+  await mockAndroid(p);
+  const now = new Date('2026-12-19T08:00:00Z');
+  await p.clock.setFixedTime(now);
+  await p.goto('/');
+  await p.getByRole('button', { name: 'Get started' }).click();
+  const link = p.getByRole('link', { name: 'Set backup password' });
+  await expect(link).toBeVisible();
+  await p.getByRole('button', { name: 'Remind me in a week' }).click();
+  await expect(link).toHaveCount(0);
+  await p.reload();
+  await expect(p.locator('.summary-card')).toBeVisible();
+  await expect(link).toHaveCount(0);
+  await p.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(link).toBeVisible();
+  await expect(p.locator('.password-nudge button')).toHaveCount(0);
+  await link.click();
+  await p.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(link).toBeVisible();
+  await p.reload();
+  await expect(link).toBeVisible();
+  await p.getByRole('button', { name: 'Home', exact: true }).click();
+  await expect(link).toHaveCount(0);
+  await p.clock.setFixedTime(new Date(now.getTime() + 8 * 86400000));
+  await p.reload();
+  await expect(link).toBeVisible();
+  await p.getByRole('button', { name: 'Categories', exact: true }).click();
+  const sort = p.getByLabel('Sort categories');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await p.emulateMedia({ colorScheme });
+    await expect(sort).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await sort.selectOption('name');
+    await expect(sort).toHaveValue('name');
+    await sort.selectOption('total');
+    await expect(sort).toHaveValue('total');
+  }
+});
+
+test('Settings retains the reminder until password setup finishes', async ({ page: p }) => {
+  await mockAndroid(p);
+  const button = (name: string) => p.getByRole('button', { name, exact: true });
+  await p.goto('/');
+  await button('Get started').click();
+  await button('Settings').click();
+  const link = p.getByRole('link', { name: 'Set backup password' });
+  await link.click();
+  await p.getByLabel('Backup password', { exact: true }).fill('settings test secret');
+  await p.getByLabel('Confirm backup password').fill('settings test secret');
+  await button('Get recovery code').click();
+  await button('I saved my code').click();
+  await expect(p.getByText('Password protection is active')).toBeVisible();
+  await button('Back').click();
+  await expect(p.getByText('Manage your password and recovery code')).toBeVisible();
+  await expect(link).toHaveCount(0);
+  await button('Home').click();
+  await expect(p.locator('.summary-card')).toBeVisible();
+  await expect(link).toHaveCount(0);
 });

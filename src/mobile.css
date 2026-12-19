@@ -514,11 +514,61 @@ summary:focus-visible {
   flex-wrap: wrap;
 }
 .row-title select {
-  background: var(--surface);
+  background: transparent;
   border: 0;
   font-size: 0.94rem;
   color: var(--brand);
   min-height: 44px;
+}
+.row-title select option {
+  background: var(--paper);
+  color: var(--text);
+}
+.password-nudge {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 44px;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 14px 0 2px 14px;
+  background: color-mix(in srgb, var(--brand) 7%, var(--paper));
+  border-radius: 16px;
+  font-size: 0.94rem;
+  line-height: 1.4;
+}
+.settings .password-nudge {
+  grid-template-columns: auto minmax(0, 1fr);
+  margin: 0;
+  padding-right: 14px;
+}
+.password-nudge > svg,
+.password-nudge a {
+  color: var(--brand);
+}
+.password-nudge strong,
+.password-nudge a {
+  font-weight: 600;
+}
+.password-nudge p {
+  color: var(--text-secondary);
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+}
+.password-nudge a,
+.password-nudge button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.password-nudge a {
+  gap: 4px;
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+.password-nudge button {
+  align-self: start;
+  justify-content: center;
+  margin-top: -10px;
+  color: var(--text-secondary);
 }
 .cat-line {
   display: flex;

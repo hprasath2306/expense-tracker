@@ -18,6 +18,7 @@ export async function driveStatus() {
   return {
     ...status,
     shared,
+    needsPassword: !shared && !status.revision,
     enabled: status.connected && !!status.revision && (shared || !!(await vault.keys.get('drive'))),
   };
 }

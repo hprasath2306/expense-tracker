@@ -24,6 +24,7 @@ import {
   title,
 } from '../utils/period';
 import { Calendar, PeriodBar } from '../components/Periods';
+import PasswordNudge from '../components/PasswordNudge';
 import Amounts from '../components/Amounts';
 import { DynamicIcon } from '../utils/icons';
 
@@ -35,7 +36,7 @@ function Reminder() {
     preferences,
     expenses,
   } = useApp();
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const day = 86400000;
   const [cloud, setCloud] = useState<Awaited<ReturnType<typeof driveStatus>>>();
   useEffect(() => {
@@ -45,7 +46,10 @@ function Reminder() {
       if (!document.hidden)
         void driveStatus()
           .then((status) => {
-            if (active) setCloud(status);
+            if (active) {
+              setNow(Date.now());
+              setCloud(status);
+            }
           })
           .catch(() => {});
     };
@@ -56,6 +60,9 @@ function Reminder() {
       document.removeEventListener('visibilitychange', check);
     };
   }, []);
+  if (cloud?.needsPassword && now >= (prefs.passwordSnooze ?? 0)) {
+    return <PasswordNudge onSnooze={() => preferences({ passwordSnooze: Date.now() + 7 * day })} />;
+  }
   if (cloud?.enabled) {
     if (driveIsHealthy(cloud, now)) return null;
     return (
@@ -288,6 +295,7 @@ export default function HomePage({ detail = false }: { detail?: boolean }) {
       )}
       {!detail && (
         <>
+          {!search && <Reminder />}
           <div className="segments">
             <button
               aria-pressed={isDay && p.from === today}
@@ -323,7 +331,6 @@ export default function HomePage({ detail = false }: { detail?: boolean }) {
           <strong>{money(total, hidden)}</strong>
         </div>
       )}
-      {!detail && !search && <Reminder />}
       {!rows.length && (
         <div className="blank">
           <ReceiptText size={32} />
