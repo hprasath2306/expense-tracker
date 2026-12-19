@@ -10,7 +10,8 @@ import CategoriesPage from './pages/CategoriesPage';
 import SettingsPage from './pages/SettingsPage';
 import { commit, load, prepare, reset, latest, type Session, type Entry } from './utils/database';
 import { Gate } from './pages/Gate';
-import { android, snapshot } from './utils/drive';
+import { android, snapshot, resumeInitial } from './utils/drive';
+import { RequiredSetup, DriveOffer } from './pages/RequiredSetup';
 
 import AnalyticsPage from './pages/AnalyticsPage';
 import { iso, period, type Period } from './utils/period';
@@ -22,6 +23,7 @@ function lock() {
   location.reload();
 }
 export default function App() {
+  const [offer, suggest] = useState(false);
   const [session, set] = useState<Session>();
   const [gate, show] = useState<{ entry?: Entry; error?: string }>();
   useEffect(() => {
@@ -59,7 +61,8 @@ export default function App() {
     return gate ? (
       <Gate
         {...gate}
-        enter={(next) => {
+        enter={(next, first) => {
+          suggest(!!first);
           show(undefined);
           set(next);
         }}
@@ -72,12 +75,38 @@ export default function App() {
     );
   return (
     <BrowserRouter>
-      <Workspace session={session} set={set} />
+      <Workspace session={session} set={set} offer={offer} />
     </BrowserRouter>
   );
 }
 
-function Workspace({ session, set }: { session: Session; set: (s: Session) => void }) {
+function Workspace({
+  session,
+  set,
+  offer,
+}: {
+  offer: boolean;
+  session: Session;
+  set: (s: Session) => void;
+}) {
+  const [phase, show] = useState<'checking' | 'setup' | 'offer' | 'ready' | 'error'>(
+    android ? 'checking' : 'ready',
+  );
+  const [initialRev] = useState(session.entry.rev);
+  useEffect(() => {
+    if (!android) return;
+    let active = true;
+    void resumeInitial(initialRev)
+      .then((shared) => {
+        if (active) show(shared ? (offer ? 'offer' : 'ready') : 'setup');
+      })
+      .catch(() => {
+        if (active) show('error');
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialRev, offer]);
   const location = useLocation(),
     navigate = useNavigate();
   const [modal, edit] = useState<{ expense?: Expense; date: string }>();
@@ -114,10 +143,11 @@ function Workspace({ session, set }: { session: Session; set: (s: Session) => vo
   const { entry, data } = session;
   const { prefs, mode } = entry;
   useEffect(() => {
+    if (phase === 'checking' || phase === 'error') return;
     void snapshot(session).catch(() =>
       report('Records saved locally. Check Google Drive backup in Settings.'),
     );
-  }, [session]);
+  }, [session, phase]);
   const hiddenAt = useRef<number | null>(null);
   useLayoutEffect(() => {
     let timer: number | undefined;
@@ -182,7 +212,8 @@ function Workspace({ session, set }: { session: Session; set: (s: Session) => vo
       return true;
     } catch (e) {
       report(
-        'Could not save. ' + (e instanceof Error ? e.message : 'Check device storage and try again.'),
+        'Could not save. ' +
+          (e instanceof Error ? e.message : 'Check device storage and try again.'),
       );
       return false;
     } finally {
@@ -251,63 +282,81 @@ function Workspace({ session, set }: { session: Session; set: (s: Session) => vo
         ...data,
         categories: data.categories.map((x) => (x.id === c.id ? c : x)),
       }),
-    deleteCategory: (id) => save({ ...data, categories: data.categories.filter((x) => x.id !== id) }),
+    deleteCategory: (id) =>
+      save({ ...data, categories: data.categories.filter((x) => x.id !== id) }),
   };
   return (
     <AppContext.Provider value={actions}>
-      <div className="app-shell">
-        <main className="main-content">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/expenses" element={<HomePage detail />} />
-            <Route path="/analytics" element={<AnalyticsPage />} />
-            <Route path="/categories" element={<CategoriesPage />} />
-            <Route path="/settings/*" element={<SettingsPage />} />
-          </Routes>
-        </main>
-        <BottomNav
-          onAddClick={() => {
-            const target =
-              location.pathname === '/expenses'
-                ? focus?.p
-                : location.pathname === '/'
-                  ? span
-                  : location.pathname === '/analytics'
-                    ? actions.analyticsPeriod
-                    : location.pathname === '/categories'
-                      ? actions.categoryPeriod
-                      : undefined;
-            actions.create(target?.kind === 'day' ? target.from : today);
-          }}
+      {phase === 'checking' ? (
+        <div className="startup" role="status">
+          Opening SpendHush...
+        </div>
+      ) : phase === 'error' || phase === 'setup' ? (
+        <RequiredSetup
+          failed={phase === 'error'}
+          complete={(connected) => show(connected ? 'ready' : 'offer')}
         />
-        {modal && (
-          <ExpenseModal onClose={() => edit(undefined)} editExpense={modal.expense} date={modal.date} />
-        )}
-        {removed && !error && (
-          <div className="undo" role="status">
-            Expense deleted
-            <button
-              onClick={() =>
-                save({
-                  ...data,
-                  expenses: [
-                    ...data.expenses.slice(0, removed.index),
-                    removed.expense,
-                    ...data.expenses.slice(removed.index),
-                  ],
-                })
-              }
-            >
-              Undo
-            </button>
-          </div>
-        )}
-        {error && (
-          <button className="toast error" role="alert" onClick={() => report('')}>
-            {error} · Dismiss
-          </button>
-        )}
-      </div>
+      ) : phase === 'offer' ? (
+        <DriveOffer done={() => show('ready')} />
+      ) : (
+        <div className="app-shell">
+          <main className="main-content">
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/expenses" element={<HomePage detail />} />
+              <Route path="/analytics" element={<AnalyticsPage />} />
+              <Route path="/categories" element={<CategoriesPage />} />
+              <Route path="/settings/*" element={<SettingsPage />} />
+            </Routes>
+          </main>
+          <BottomNav
+            onAddClick={() => {
+              const target =
+                location.pathname === '/expenses'
+                  ? focus?.p
+                  : location.pathname === '/'
+                    ? span
+                    : location.pathname === '/analytics'
+                      ? actions.analyticsPeriod
+                      : location.pathname === '/categories'
+                        ? actions.categoryPeriod
+                        : undefined;
+              actions.create(target?.kind === 'day' ? target.from : today);
+            }}
+          />
+          {modal && (
+            <ExpenseModal
+              onClose={() => edit(undefined)}
+              editExpense={modal.expense}
+              date={modal.date}
+            />
+          )}
+          {removed && !error && (
+            <div className="undo" role="status">
+              Expense deleted
+              <button
+                onClick={() =>
+                  save({
+                    ...data,
+                    expenses: [
+                      ...data.expenses.slice(0, removed.index),
+                      removed.expense,
+                      ...data.expenses.slice(removed.index),
+                    ],
+                  })
+                }
+              >
+                Undo
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {error && (
+        <button className="toast error" role="alert" onClick={() => report('')}>
+          {error} · Dismiss
+        </button>
+      )}
     </AppContext.Provider>
   );
 }

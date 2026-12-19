@@ -7,7 +7,7 @@ import { readBackup, check } from '../utils/storage';
 export default function DriveHistory({
   preview,
 }: {
-  preview: (data: ReturnType<typeof readBackup>) => void;
+  preview: (data: ReturnType<typeof readBackup>, verified?: string) => void;
 }) {
   const [files, list] = useState<DriveFile[]>();
   const [canLeave, allowLeave] = useState(false);
@@ -100,6 +100,7 @@ export default function DriveHistory({
                       });
                       preview(
                         readBackup(await decryptBackup(JSON.parse(contents), password, useCode)),
+                        useCode ? undefined : password,
                       );
                       edit('');
                     }}

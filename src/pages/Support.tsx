@@ -93,7 +93,9 @@ export function Questions() {
         {android && (
           <p>
             With a verified Google Drive backup, you can use the same Google account on your new
-            Android phone instead.
+            Android phone instead. After restoring, save your fresh recovery code for new backups.
+            Keep the old password or code for earlier copies. Turn on Drive backups on the new phone
+            if you want them.
           </p>
         )}
         <p>

@@ -102,7 +102,7 @@ The release suffix comes from `android/app/build.gradle`. Use the application ID
 3. Under **Data Access**, add only `https://www.googleapis.com/auth/drive.file`. Under **Audience**, use External. Add test accounts during Testing. Check that public releases are In production.
 4. Under **Clients**, create an Android client for each application ID and signing certificate pair. Use the matching variant's SHA-1 from `:app:signingReport`. A new developer machine usually has a different debug key. Keep existing release credentials intact. No OAuth client secret goes in the app.
 
-On Android open **Settings > Save a backup > Google Drive backup**. Connect, set a backup password and choose a schedule. Verify the first upload in the **SpendHush Backups** Drive folder (existing users may see **SpendWise Backups**). Keep the password separately. SpendHush cannot recover it.
+On Android open **Settings > Save a backup > Google Drive backup**. Complete the one-time password setup, connect and choose a schedule. Confirm a new phone restore generates a fresh recovery code. Restoring from Settings must keep the existing backup key. Verify the first upload in the **SpendHush Backups** Drive folder (existing users may see **SpendWise Backups**). Keep the password separately. SpendHush cannot recover it.
 
 The app prepares encrypted snapshots locally. WorkManager checks daily, initially targeting 6 am. Connectivity and Android power management may delay uploads. Empty expense lists and already uploaded revisions are skipped. The app checks the uploaded file's SHA-256 before reporting success. Keep all backups is the default. Smart storage only moves eligible older files to trash after a verified scheduled upload. See the retention rules below. See [Android test notes](ANDROID.md) and [storage and recovery notes](PRIVACY.md).
 
@@ -145,12 +145,12 @@ Gradle expects these files under the current user's home directory.
   signing-password.txt    Store and key password
 ```
 
-1. In `android/app/build.gradle`, increment the integer `versionCode` and update `versionName`. Keep the application ID and suffix unchanged. Release 1.4.2 uses code 11.
+1. In `android/app/build.gradle`, increment the integer `versionCode` and update `versionName`. Keep the application ID and suffix unchanged. Release 1.5.0 uses code 12.
 2. Match the version in `package.json` with the Android version. The Settings footer reads it automatically.
 3. Run the following commands, replacing the example version with your new version.
 
 ```powershell
-$version = '1.4.2'
+$version = '1.5.0'
 pnpm.cmd android:sync
 .\android\gradlew.bat -p android :app:assembleRelease :app:signingReport
 if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }

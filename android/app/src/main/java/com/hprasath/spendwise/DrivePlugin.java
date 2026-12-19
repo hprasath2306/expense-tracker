@@ -105,6 +105,7 @@ public class DrivePlugin extends Plugin {
     @PluginMethod public void status(PluginCall call) {
         SharedPreferences p = BackupWorker.prefs(getContext());
         JSObject out = new JSObject();
+        out.put("scheduled", p.getBoolean("scheduled",false));
         out.put("connected", p.contains("session"));
         out.put("email", p.getString("email", ""));
         out.put("last", p.getLong("last", 0));
@@ -134,7 +135,7 @@ public class DrivePlugin extends Plugin {
         synchronized (BackupWorker.STATE) {
             SharedPreferences p = BackupWorker.prefs(getContext());
             if (!p.contains("session")) { call.reject("Connect Google Drive first."); return; }
-            var edit = p.edit().putString("mode",mode).putString("time",time).putBoolean("smart",smart);
+            var edit = p.edit().putBoolean("scheduled",!mode.equals("manual")).putString("mode",mode).putString("time",time).putBoolean("smart",smart);
             if (smart != p.getBoolean("smart",false)) protect(edit);
             if (!edit.commit()) { call.reject("Could not save backup settings."); return; }
             BackupWorker.reschedule(getContext());

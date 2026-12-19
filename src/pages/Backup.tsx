@@ -2,14 +2,13 @@ import { ChevronDown, HardDrive, Cloud } from 'lucide-react';
 import { dayLabel, money, sum } from '../utils/period';
 import { ask } from '../utils/confirm';
 import { confirmSecret } from '../utils/storage';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { check, download, merge, readBackup, type Ledger } from '../utils/storage';
 import { decryptBackup, encryptBackup, encryptWithKey } from '../utils/crypto';
 import { Task, Secret } from '../components/Privacy';
 import DriveHistory from '../components/DriveHistory';
-import { android, drive, commonKey, driveStatus } from '../utils/drive';
-import { BackupPassword } from '../components/BackupPassword';
+import { android, drive, commonKey } from '../utils/drive';
 import DriveBackup from '../components/DriveBackup';
 
 export function Counts({ data }: { data: Ledger }) {
@@ -64,23 +63,12 @@ export function Backup() {
     </div>
   );
 }
-function LocalBackup() {
-  const [mode, change] = useState(android ? 'loading' : 'legacy');
-  useEffect(() => {
-    if (android)
-      void driveStatus()
-        .then((s) => change(s.shared ? 'shared' : s.revision ? 'legacy' : 'setup'))
-        .catch(() => change('error'));
-  }, []);
+export function LocalBackup({ emergency = false }: { emergency?: boolean }) {
+  const shared = android && !emergency;
   const { session, preferences } = useApp();
   const [password, set] = useState(''),
     [again, repeat] = useState(''),
     [done, finish] = useState(false);
-  if (mode === 'loading') return null;
-  if (mode === 'error')
-    return <p role="alert">Could not read your backup settings. Please try again.</p>;
-  if (mode === 'setup') return <BackupPassword onSaved={() => change('shared')} />;
-
   return (
     <>
       <p>Save a copy of your records somewhere you can reach if you lose this phone.</p>
@@ -88,7 +76,8 @@ function LocalBackup() {
       <Task
         label="Download backup"
         run={async () => {
-          const key = android ? await commonKey() : undefined;
+          const key = shared ? await commonKey() : undefined;
+          if (shared) check(key, 'Could not read your backup settings. Reopen SpendHush.');
           if (!key) confirmSecret(password, again);
           const b = {
             ...session.data,
@@ -103,18 +92,14 @@ function LocalBackup() {
           set('');
           repeat('');
           finish(true);
-          await preferences({ last: Date.now(), snooze: 0 });
+          if (!emergency) await preferences({ last: Date.now(), snooze: 0 });
         }}
       >
-        {mode === 'shared' ? (
+        {shared ? (
           <p>Your saved backup password protects this file.</p>
         ) : (
           <>
-            {android && (
-              <p>
-                For one password across backups, set up recovery in Settings under Backup password.
-              </p>
-            )}
+            {emergency && <p>This password is only for this emergency copy.</p>}
             <p>
               Choose a password of at least 12 characters. Keep it safe. You will need it to restore
               this backup.
@@ -137,10 +122,12 @@ export function Restore({
   local,
   restore,
   recovery = false,
+  emergency = false,
   hidden = false,
 }: {
   local?: Ledger;
-  restore: (data: Ledger) => Promise<void>;
+  restore: (data: Ledger, verified?: string) => Promise<void>;
+  emergency?: boolean;
   recovery?: boolean;
   hidden?: boolean;
 }) {
@@ -149,20 +136,19 @@ export function Restore({
   const [password, set] = useState(''),
     [encrypted, mark] = useState(false);
   const [preview, show] = useState<ReturnType<typeof readBackup>>();
+  const [verified, remember] = useState<string>();
+  function review(data: ReturnType<typeof readBackup>, credential?: string) {
+    remember(android && !local && !recovery ? credential : undefined);
+    set('');
+    show(data);
+  }
   const [replace, choose] = useState(false);
 
   const combined = preview && local ? merge(local, preview) : undefined;
   const dates = preview?.expenses.map((x) => x.date).sort();
   return (
     <>
-      {android && !preview && (
-        <DriveHistory
-          preview={(data) => {
-            set('');
-            show(data);
-          }}
-        />
-      )}
+      {android && !preview && <DriveHistory preview={review} />}
       {!preview ? (
         <Task
           label={encrypted ? 'View backup details' : 'View backup'}
@@ -175,7 +161,8 @@ export function Restore({
             } catch {
               throw new Error('Cannot read this backup file.');
             }
-            if (parsed?.app === 'spendwise-encrypted') {
+            const protectedFile = parsed?.app === 'spendwise-encrypted';
+            if (protectedFile) {
               mark(true);
               if (!encrypted) return;
               check(
@@ -184,8 +171,7 @@ export function Restore({
               );
               parsed = await decryptBackup(parsed, password, useCode);
             }
-            show(readBackup(parsed));
-            set('');
+            review(readBackup(parsed), protectedFile && !useCode ? password : undefined);
           }}
         >
           <label>
@@ -230,6 +216,7 @@ export function Restore({
             className="link"
             onClick={() => {
               show(undefined);
+              remember(undefined);
               choose(false);
               select(undefined);
               mark(false);
@@ -281,7 +268,7 @@ export function Restore({
           {local && local.expenses.length > 0 && (
             <details className="schedule">
               <summary>Save my current records first</summary>
-              <LocalBackup />
+              <LocalBackup emergency={emergency} />
             </details>
           )}
           <Task
@@ -295,8 +282,8 @@ export function Restore({
                 ))
               )
                 return;
-              if (android) await drive.protectRestore();
-              await restore(combined && !replace ? combined.data : preview);
+              if (android && local) await drive.protectRestore();
+              await restore(combined && !replace ? combined.data : preview, verified);
             }}
           >
             {!local && (

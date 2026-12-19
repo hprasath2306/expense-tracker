@@ -11,7 +11,6 @@ export interface Prefs {
   since: number;
   last: number;
   snooze: number;
-  passwordSnooze?: number;
   hide: boolean;
   theme?: 'system' | 'light' | 'dark';
   size?: 'normal' | 'large' | 'extra';

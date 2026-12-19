@@ -3,7 +3,7 @@ import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { drive, driveStatus, disconnectDrive, snapshot } from '../utils/drive';
 import { frequencies, type Schedule } from '../utils/android';
-import { BackupPassword } from './BackupPassword';
+import { check } from '../utils/storage';
 import { ask } from '../utils/confirm';
 import { Task } from './Privacy';
 
@@ -38,8 +38,11 @@ function Options({ initial, update }: { initial: State; update: (s: State) => vo
               : 'Start backups'
       }
       run={async () => {
+        const hasRecords = session.data.expenses.length > 0;
+        if (!initial.enabled && manual)
+          check(hasRecords, 'Add an expense before making a manual backup.');
         await drive.configure(schedule);
-        if (!initial.enabled) await snapshot(session, true);
+        if (!initial.enabled && hasRecords) await snapshot(session, true);
         else if (!manual) await snapshot(session);
 
         update(await driveStatus());
@@ -186,7 +189,7 @@ export default function DriveBackup() {
                         Check your records or restore a backup first.
                       </p>
                     ) : !session.data.expenses.length ? (
-                      <p>Empty backups are skipped.</p>
+                      <p>Your first backup will start after you add an expense.</p>
                     ) : state.revision !== session.entry.rev ||
                       state.uploaded !== state.revision ? (
                       <p>
@@ -230,8 +233,6 @@ export default function DriveBackup() {
                     <p>Manage your password and recovery code in Settings under Backup password.</p>
                   </div>
                 </details>
-              ) : !state.shared ? (
-                <BackupPassword onSaved={() => set({ ...state, shared: true })} />
               ) : (
                 <Options initial={state} update={set} />
               )}

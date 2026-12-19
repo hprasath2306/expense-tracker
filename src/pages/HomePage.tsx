@@ -24,7 +24,6 @@ import {
   title,
 } from '../utils/period';
 import { Calendar, PeriodBar } from '../components/Periods';
-import PasswordNudge from '../components/PasswordNudge';
 import Amounts from '../components/Amounts';
 import { DynamicIcon } from '../utils/icons';
 
@@ -60,10 +59,8 @@ function Reminder() {
       document.removeEventListener('visibilitychange', check);
     };
   }, []);
-  if (cloud?.needsPassword && now >= (prefs.passwordSnooze ?? 0)) {
-    return <PasswordNudge onSnooze={() => preferences({ passwordSnooze: Date.now() + 7 * day })} />;
-  }
   if (cloud?.enabled) {
+    if (!expenses.length && !cloud.revision) return null;
     if (driveIsHealthy(cloud, now)) return null;
     return (
       <aside className="remind panel">
@@ -85,7 +82,9 @@ function Reminder() {
       <h3>Keep your records safe</h3>
       <p>
         {prefs.last
-          ? 'Your last backup download started ' + Math.floor((now - prefs.last) / day) + ' days ago.'
+          ? 'Your last backup download started ' +
+            Math.floor((now - prefs.last) / day) +
+            ' days ago.'
           : 'Save a backup in case you lose this device.'}
       </p>
       <Link to="/settings/backup">Save a backup</Link>
@@ -104,7 +103,8 @@ function Reminder() {
 }
 const empty = { q: '', ids: [] as string[], min: '', max: '', sort: 'new' };
 export default function HomePage({ detail = false }: { detail?: boolean }) {
-  const { expenses, categories, hidden, today, span, selectPeriod, focus, inspect, create } = useApp();
+  const { expenses, categories, hidden, today, span, selectPeriod, focus, inspect, create } =
+    useApp();
   const navigate = useNavigate();
   const [calendar, pick] = useState(false),
     [search, show] = useState(false),
@@ -237,7 +237,9 @@ export default function HomePage({ detail = false }: { detail?: boolean }) {
                   />
                 </label>
               </div>
-              {min && max && +min > +max && <p role="alert">Maximum must be at least the minimum.</p>}
+              {min && max && +min > +max && (
+                <p role="alert">Maximum must be at least the minimum.</p>
+              )}
               <div className="chips">
                 {categories.map((c) => (
                   <button

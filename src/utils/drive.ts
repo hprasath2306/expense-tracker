@@ -18,8 +18,10 @@ export async function driveStatus() {
   return {
     ...status,
     shared,
-    needsPassword: !shared && !status.revision,
-    enabled: status.connected && !!status.revision && (shared || !!(await vault.keys.get('drive'))),
+    enabled:
+      status.connected &&
+      (!!status.revision || status.scheduled) &&
+      (shared || !!(await vault.keys.get('drive'))),
   };
 }
 
@@ -65,7 +67,7 @@ export function snapshot(session: Session, now = false, resume = false) {
     const status = await drive.status();
     if (!status.connected) return;
     if (now) check(session.data.expenses.length, 'Add or restore expenses before backing up.');
-    if (!now && !status.revision) return;
+    if (!now && !status.revision && !status.scheduled) return;
     const material = (await commonKey()) ?? (await vault.keys.get('drive'));
     if (now) check(material, 'Set up a backup password first.');
     if (!material) return;
@@ -98,6 +100,23 @@ async function encodeSnapshot(session: Session, material: BackupKey) {
       material,
     ),
   );
+}
+// A fresh restore spans two IndexedDB databases. Only adopt the staged key
+// after the matching ledger commit succeeds, including after process death.
+export async function stageInitial(revision: string, material: BackupKey) {
+  await vault.keys.put(material, 'initial:' + revision);
+}
+export async function resumeInitial(revision: string) {
+  return vault.transaction('rw', vault.keys, async () => {
+    const id = 'initial:' + revision;
+    const material = await vault.keys.get(id);
+    if (material) {
+      await vault.keys.put(material, 'common');
+      await vault.keys.delete('drive');
+    }
+    await vault.keys.where(':id').startsWith('initial:').delete();
+    return !!(await vault.keys.get('common'))?.wrappers;
+  });
 }
 export async function checkCurrent(password: string) {
   const saved = await commonKey();

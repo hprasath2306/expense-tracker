@@ -54,6 +54,11 @@ test('Android with no email app offers a copyable address', async ({ page }) => 
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Get started' }).click();
+  await page.getByLabel('Backup password', { exact: true }).fill('test password 1');
+  await page.getByLabel('Confirm backup password').fill('test password 1');
+  await page.getByText('Get recovery code').click();
+  await page.getByText('I saved my code').click();
+  await page.getByText('Maybe later').click();
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('[href="/settings/contact"]').click();
   await page.getByRole('link', { name: 'Open email app' }).click();

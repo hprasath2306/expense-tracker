@@ -24,7 +24,6 @@ import { android, driveIsHealthy, driveStatus } from '../utils/drive';
 import { version } from '../../package.json';
 import { Contact, Questions } from './Support';
 
-import PasswordNudge from '../components/PasswordNudge';
 import { BackupPassword } from '../components/BackupPassword';
 const titles = {
   password: 'Backup password',
@@ -178,7 +177,6 @@ export default function SettingsPage() {
     location = useLocation();
   const route = location.pathname.split('/')[2] as keyof typeof titles;
   const tab = Object.hasOwn(titles, route) && !(android && route === 'storage') ? route : undefined;
-  const [needsPassword, setNeedsPassword] = useState(false);
   const [paused, setPaused] = useState(false);
   const [automatic, setAutomatic] = useState(false);
   useEffect(() => {
@@ -191,7 +189,6 @@ export default function SettingsPage() {
         if (active) {
           setAutomatic(driveIsHealthy(status, Date.now()));
           setPaused(!!status.paused);
-          setNeedsPassword(status.needsPassword);
         }
       } catch {
         if (active) setAutomatic(false);
@@ -202,7 +199,6 @@ export default function SettingsPage() {
     const timer = window.setInterval(refresh, 15000);
     return () => {
       active = false;
-      setNeedsPassword(false);
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
@@ -236,7 +232,6 @@ export default function SettingsPage() {
       </header>
       {!tab && (
         <>
-          {needsPassword && <PasswordNudge />}
           <section>
             <h2>Preferences</h2>
             <div className="rows">
@@ -259,7 +254,7 @@ export default function SettingsPage() {
                         : last
                 }
               />
-              {android && !needsPassword && (
+              {android && (
                 <Row
                   to="password"
                   icon={KeyRound}

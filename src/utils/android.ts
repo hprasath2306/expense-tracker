@@ -14,6 +14,7 @@ export type Schedule = {
 export type DriveFile = { id: string; date: string };
 type Status = Schedule & {
   connected: boolean;
+  scheduled: boolean;
   email: string;
   last: number;
   error: string;

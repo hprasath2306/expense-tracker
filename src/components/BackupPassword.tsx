@@ -7,9 +7,15 @@ import { confirmSecret } from '../utils/storage';
 import { Task, Secret } from './Privacy';
 
 type Action = 'change' | 'reset' | 'replace' | 'upgrade' | 'setup';
-type Prepared = Awaited<ReturnType<typeof prepareKey>>;
+export type Prepared = Awaited<ReturnType<typeof prepareKey>>;
 
-export function BackupPassword({ onSaved }: { onSaved?: () => void }) {
+export function BackupPassword({
+  onSaved,
+  onBusy,
+}: {
+  onSaved?: (connected: boolean) => void;
+  onBusy?: (busy: boolean) => void;
+}) {
   const { session } = useApp();
   const [status, setStatus] = useState<Awaited<ReturnType<typeof driveStatus>>>();
   const [failed, fail] = useState(false);
@@ -32,11 +38,16 @@ export function BackupPassword({ onSaved }: { onSaved?: () => void }) {
   }
   if (next)
     return (
-      <Task
-        key="code"
-        label="I saved my code"
+      <RecoveryStep
+        next={next}
+        connected={connected}
         run={async () => {
-          await activate(session, next.material);
+          onBusy?.(true);
+          try {
+            await activate(session, next.material);
+          } finally {
+            onBusy?.(false);
+          }
           setStatus({ ...status, shared: true });
           start();
           notice(
@@ -46,21 +57,9 @@ export function BackupPassword({ onSaved }: { onSaved?: () => void }) {
                 : 'Choose Save a backup to make a new copy.'),
           );
           ready(undefined);
-          onSaved?.();
+          onSaved?.(connected);
         }}
-      >
-        <h2>Save your recovery code</h2>
-        <p>
-          Write this down and keep it away from your phone. Anyone with this code can open your new
-          backups. We cannot show it again.
-        </p>
-        <code className="recovery-code">{next.code}</code>
-        <p>
-          {connected
-            ? 'We will verify a new copy in Drive before switching. Keep this screen open.'
-            : 'Tap below to finish setting up your password.'}
-        </p>
-      </Task>
+      />
     );
 
   if (mode) return <PasswordForm key={mode} mode={mode} cancel={() => start()} ready={ready} />;
@@ -77,7 +76,7 @@ export function BackupPassword({ onSaved }: { onSaved?: () => void }) {
           <p>
             {status.shared
               ? 'New local and Google Drive backups use your saved password.'
-              : 'You can keep your current setup. Add a recovery code to use one password for future local and Drive backups.'}
+              : 'Confirm your Drive password to use it for new local and Drive backups and get a recovery code.'}
           </p>
         </div>
       </section>
@@ -116,7 +115,7 @@ export function BackupPassword({ onSaved }: { onSaved?: () => void }) {
   );
 }
 
-function PasswordForm({
+export function PasswordForm({
   mode,
   cancel,
   ready,
@@ -136,6 +135,7 @@ function PasswordForm({
     };
   }, []);
   const replace = mode === 'replace';
+  const reuse = replace || mode === 'upgrade';
   const first = mode === 'setup';
   const verify = !first && mode !== 'reset';
   useEffect(() => {
@@ -151,9 +151,9 @@ function PasswordForm({
       <Task
         label={replace ? 'Generate new code' : 'Get recovery code'}
         run={async () => {
-          if (!replace) confirmSecret(password, again);
+          if (!reuse) confirmSecret(password, again);
           if (verify) await checkCurrent(current);
-          const result = await prepareKey(replace ? current : password);
+          const result = await prepareKey(reuse ? current : password);
           if (active.current) ready(result);
         }}
       >
@@ -166,9 +166,7 @@ function PasswordForm({
         {mode === 'upgrade' && (
           <>
             <h2>Set up recovery</h2>
-            <p>
-              Enter your current Drive password. You can use it again as your new backup password.
-            </p>
+            <p>Enter your current Drive password to keep using it for all new backups.</p>
           </>
         )}
         {mode === 'change' && <h2>Change backup password</h2>}
@@ -188,7 +186,7 @@ function PasswordForm({
         )}
         {!first && <p>Keep your earlier passwords and codes for older backups.</p>}
         {verify && <Secret label="Current backup password" value={current} set={setCurrent} />}
-        {!replace && (
+        {!reuse && (
           <>
             <p>Choose at least 12 characters.</p>
             <Secret
@@ -206,5 +204,41 @@ function PasswordForm({
         </button>
       )}
     </>
+  );
+}
+
+export function RecoveryStep({
+  next,
+  connected = false,
+  adopted = false,
+  run,
+}: {
+  next: Prepared;
+  connected?: boolean;
+  adopted?: boolean;
+  run: () => Promise<void>;
+}) {
+  return (
+    <Task label="I saved my code" run={run}>
+      <h2>Save your recovery code</h2>
+      {adopted && (
+        <p>
+          After you save this code, the password you entered will protect new local and Google Drive
+          backups on this phone.
+        </p>
+      )}
+      <p>
+        Write this code down and keep it away from your phone. Anyone with this code can open your
+        new backups. We cannot show it again.
+      </p>
+      <code className="recovery-code">{next.code}</code>
+      <p>
+        This code works only for future backups. Keep your original password or code for older
+        files.
+      </p>
+      {connected && (
+        <p>We will verify a new copy in Drive before switching. Keep this screen open.</p>
+      )}
+    </Task>
   );
 }

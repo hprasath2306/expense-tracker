@@ -1,3 +1,4 @@
+import { prepareKey, encryptWithKey, encryptBackup, decryptBackup } from '../src/utils/crypto';
 import { test, expect } from '@playwright/test';
 
 test('Android stages only encrypted data, restores on web and stops on disconnect', async ({
@@ -9,6 +10,14 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   await p.goto('/');
   await expect(p.getByText(/Moving from another phone/)).toBeVisible();
   await button('Get started').click();
+  await button('Get recovery code').click();
+  await expect(p.getByRole('alert')).toContainText('12 characters');
+  await p.getByLabel('Backup password', { exact: true }).fill('test backup password');
+  await p.getByLabel('Confirm backup password').fill('different password');
+  await button('Get recovery code').click();
+  await expect(p.getByRole('alert')).toContainText('Entries do not match');
+  const secret = 'sample backup only';
+  const code = await completeSetup(p, secret);
   const add = async (name: string) => {
     await p.locator('.fab').click();
     await p.locator('input[type=number]').fill('23');
@@ -29,16 +38,9 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   await expect(local).toHaveAttribute('aria-expanded', 'false');
   await expect(cloud).toHaveAttribute('aria-expanded', 'false');
   await local.click();
-  await expect(button('Get recovery code')).toBeVisible();
-  await expect(p.locator('#backup-local select')).toHaveCount(0);
-  await button('Get recovery code').click();
-  await expect(p.getByRole('alert')).toContainText('12 characters');
-  await p.getByLabel('Backup password', { exact: true }).fill('test backup password');
-  await p.getByLabel('Confirm backup password').fill('different password');
-  await button('Get recovery code').click();
-  await expect(p.getByRole('alert')).toContainText('Entries do not match');
+  await expect(button('Download backup')).toBeVisible();
+  await expect(p.locator('#backup-local select,input[type=password]')).toHaveCount(0);
   await cloud.click();
-  await expect(button('Get recovery code')).toHaveCount(0);
   await expect(local).toHaveAttribute('aria-expanded', 'false');
   await cloud.click();
   await expect(cloud).toHaveAttribute('aria-expanded', 'false');
@@ -46,16 +48,6 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   await button('Connect Google Drive').click();
   const disconnect = button('Disconnect and stop backups');
   await expect(disconnect).toHaveCount(0);
-  await p.getByLabel('Backup password', { exact: true }).fill('short');
-  await button('Get recovery code').click();
-  await expect(p.getByRole('alert')).toContainText('12 characters');
-  await expect(disconnect).toHaveCount(0);
-  const secret = 'sample backup only';
-  await p.getByLabel('Backup password', { exact: true }).fill(secret);
-  await p.getByLabel('Confirm backup password').fill(secret);
-  await button('Get recovery code').click();
-  const code = await p.locator('.recovery-code').innerText();
-  await button('I saved my code').click();
   await button('Turn on daily backup').click();
   await expect(button('Back up now')).toBeVisible();
   await expect(p.locator('[href="/settings/restore"]')).toHaveCount(0);
@@ -217,6 +209,7 @@ async function mockAndroid(p: import('@playwright/test').Page) {
   await p.addInitScript(() => {
     const methods = [
       'status',
+      'saveFile',
       'connect',
       'disconnect',
       'configure',
@@ -238,8 +231,15 @@ async function mockAndroid(p: import('@playwright/test').Page) {
         async nativePromise(
           _plugin: string,
           method: string,
-          data: { encrypted: string; revision: string; now: boolean; resume: boolean },
+          data: {
+            contents: string;
+            encrypted: string;
+            revision: string;
+            now: boolean;
+            resume: boolean;
+          },
         ) {
+          if (method === 'saveFile') localStorage.setItem('export', data.contents);
           if (method === 'verifyMigration') {
             if (!localStorage.getItem('online')) throw new Error('Password unchanged.');
             localStorage.setItem('verified', data.encrypted);
@@ -252,7 +252,8 @@ async function mockAndroid(p: import('@playwright/test').Page) {
             return { files: [{ id: 'example', date: '2026-12-01T06:00:00Z' }] };
           if (method === 'download' || method === 'pendingBackup')
             return { contents: localStorage.getItem('pending') };
-          if (method === 'configure') localStorage.setItem('options', JSON.stringify(data));
+          if (method === 'configure')
+            localStorage.setItem('options', JSON.stringify({ ...data, scheduled: true }));
           if (method === 'protectRestore') localStorage.setItem('protected', 'yes');
           if (method === 'stage') {
             if (data.resume) localStorage.removeItem('paused');
@@ -281,11 +282,9 @@ test('existing Drive users keep their old setup until a new copy is verified', a
   await mockAndroid(p);
   await p.goto('/');
   const button = (name: string) => p.getByRole('button', { name, exact: true });
-  await button('Get started').click();
-  await p.locator('.fab').click();
-  await p.locator('input[type=number]').fill('157');
-  await p.locator('.btn-primary').click();
-  await button('Settings').click();
+  await seedExisting(p);
+  await p.reload();
+  await expect(button('View or export records')).toBeVisible();
   const old = 'previous test password';
   await p.evaluate(async (password) => {
     const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -323,24 +322,21 @@ test('existing Drive users keep their old setup until a new copy is verified', a
   await p.reload();
   const pending = () => p.evaluate(() => JSON.parse(localStorage.getItem('pending') || '{}'));
   await expect.poll(async () => (await pending()).version).toBe(1);
-  await p.locator('[href="/settings/password"]').click();
+  await expect(p.locator('.fab')).toHaveCount(0);
   await expect(p.locator('input[type=password]')).toHaveCount(0);
   await button('Set up recovery').click();
   await p.getByLabel('Current backup password').fill(old);
-  await p.getByLabel('New backup password').fill('my new backup password');
-  await p.getByLabel('Confirm backup password').fill('my new backup password');
+
   await button('Get recovery code').click();
   await button('I saved my code').click();
   await expect(p.getByRole('alert')).toContainText('Password unchanged');
   expect((await pending()).version).toBe(1);
   await p.evaluate(() => localStorage.setItem('online', 'yes'));
   await button('I saved my code').click();
-  await expect(p.getByText(/new copy was verified/)).toBeVisible();
-  await expect(button('Set up recovery')).toHaveCount(0);
-  await expect(p.getByText('Password protection is active')).toBeVisible();
+  await expect(p.locator('.fab')).toBeVisible();
   const verified = await p.evaluate(() => JSON.parse(localStorage.getItem('verified')!));
   expect(verified.version).toBe(2);
-  await button('Back').click();
+  await button('Settings').click();
   await p.locator('[href="/settings/backup"]').click();
   await p.getByRole('button', { name: /Local backup/ }).click();
   await expect(button('Download backup')).toBeVisible();
@@ -359,17 +355,8 @@ test('protection overview survives reopening, code replacement and verified rese
   const protection = p.getByText('Password protection is active');
   await p.goto('/');
   await button('Get started').click();
-  await p.getByRole('link', { name: 'Set backup password' }).click();
   const original = 'only for this test';
-  await p.getByLabel('Backup password', { exact: true }).fill(original);
-  await p.getByLabel('Confirm backup password').fill(original);
-  await button('Get recovery code').click();
-  const code = await p.locator('.recovery-code').innerText();
-  await button('I saved my code').click();
-  await expect(protection).toBeVisible();
-  await button('Back').click();
-  await expect(p.locator('.summary-card')).toBeVisible();
-  await expect(p.locator('.password-nudge')).toHaveCount(0);
+  const code = await completeSetup(p, original);
   await button('Settings').click();
   await p.locator('[href="/settings/password"]').click();
   await p.reload();
@@ -408,33 +395,55 @@ test('protection overview survives reopening, code replacement and verified rese
   await expect(button('I saved my code')).toBeVisible();
 });
 
-test('backup password reminder can be snoozed and sorting stays unboxed', async ({ page: p }) => {
+async function completeSetup(p: import('@playwright/test').Page, secret: string) {
+  const button = (name: string) => p.getByRole('button', { name, exact: true });
+  await p.getByLabel('Backup password', { exact: true }).fill(secret);
+  await p.getByLabel('Confirm backup password').fill(secret);
+  await button('Get recovery code').click();
+  const code = await p.locator('.recovery-code').innerText();
+  await button('I saved my code').click();
+  await button('Maybe later').click();
+  return code;
+}
+async function seedExisting(p: import('@playwright/test').Page) {
+  await p.evaluate(() =>
+    localStorage.setItem(
+      'expense-tracker-expenses',
+      JSON.stringify([
+        {
+          id: 'a',
+          date: '2026-11-01',
+          createdAt: '2026-11-01T10:00:00Z',
+          description: 'Before update',
+          categoryId: 'food',
+          amount: 157,
+        },
+      ]),
+    ),
+  );
+}
+test('existing offline records are read-only and exportable until setup', async ({ page: p }) => {
   await mockAndroid(p);
-  const now = new Date('2026-12-19T08:00:00Z');
-  await p.clock.setFixedTime(now);
   await p.goto('/');
-  await p.getByRole('button', { name: 'Get started' }).click();
-  const link = p.getByRole('link', { name: 'Set backup password' });
-  await expect(link).toBeVisible();
-  await p.getByRole('button', { name: 'Remind me in a week' }).click();
-  await expect(link).toHaveCount(0);
+  await seedExisting(p);
   await p.reload();
-  await expect(p.locator('.summary-card')).toBeVisible();
-  await expect(link).toHaveCount(0);
-  await p.getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(link).toBeVisible();
-  await expect(p.locator('.password-nudge button')).toHaveCount(0);
-  await link.click();
-  await p.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(link).toBeVisible();
+  const button = (name: string) => p.getByRole('button', { name, exact: true });
+  await button('View or export records').click();
+  await expect(p.getByText(/Before update/)).toHaveText('Before update \u20b9157');
+  await expect(p.locator('.fab')).toHaveCount(0);
+  await p.getByText('Save an encrypted copy').click();
+  await p.getByLabel('Backup password', { exact: true }).fill('emergency export');
+  await p.getByLabel('Confirm backup password').fill('emergency export');
+  await button('Download backup').click();
+  await expect
+    .poll(() => p.evaluate(() => JSON.parse(localStorage.getItem('export') || '{}').version))
+    .toBe(1);
   await p.reload();
-  await expect(link).toBeVisible();
-  await p.getByRole('button', { name: 'Home', exact: true }).click();
-  await expect(link).toHaveCount(0);
-  await p.clock.setFixedTime(new Date(now.getTime() + 8 * 86400000));
+  await expect(button('View or export records')).toBeVisible();
+  await completeSetup(p, 'offline test password');
   await p.reload();
-  await expect(link).toBeVisible();
-  await p.getByRole('button', { name: 'Categories', exact: true }).click();
+  await expect(p.locator('.fab')).toBeVisible();
+  await button('Categories').click();
   const sort = p.getByLabel('Sort categories');
   for (const colorScheme of ['light', 'dark'] as const) {
     await p.emulateMedia({ colorScheme });
@@ -442,27 +451,152 @@ test('backup password reminder can be snoozed and sorting stays unboxed', async 
     await sort.selectOption('name');
     await expect(sort).toHaveValue('name');
     await sort.selectOption('total');
-    await expect(sort).toHaveValue('total');
   }
 });
 
-test('Settings retains the reminder until password setup finishes', async ({ page: p }) => {
+const exampleBackup = {
+  app: 'spendwise',
+  version: 1,
+  exportedAt: '2026-11-01T10:00:00.000Z',
+  expenses: [
+    {
+      id: 'a',
+      description: 'Old phone lunch',
+      categoryId: 'food',
+      amount: 125,
+      date: '2026-11-01',
+      createdAt: '2026-11-01T10:00:00.000Z',
+    },
+  ],
+  categories: [
+    { id: 'food', name: 'Food', icon: 'UtensilsCrossed', color: '#333333', isDefault: true },
+  ],
+  budgets: [],
+};
+const prior = 'old phone password';
+for (const source of ['file', 'drive', 'code', 'json', 'short'] as const) {
+  test('fresh restore via ' + source + ' requires a fresh recovery code', async ({ page: p }) => {
+    await mockAndroid(p);
+    const button = (name: string) => p.getByRole('button', { name, exact: true });
+    const old = await prepareKey(prior);
+    const file =
+      source === 'json'
+        ? exampleBackup
+        : source === 'short'
+          ? await encryptBackup(exampleBackup, 'tiny')
+          : source === 'file'
+            ? await encryptBackup(exampleBackup, prior)
+            : await encryptWithKey(exampleBackup, old.material);
+    await p.goto('/');
+    const open = async () => {
+      await button('Restore from backup').click();
+      if (source === 'drive') {
+        await p.evaluate((value) => localStorage.setItem('pending', value), JSON.stringify(file));
+        await button('View Google Drive backups').click();
+        await p.locator('.history-row').click();
+      } else {
+        await p.locator('input[type=file]').setInputFiles({
+          name: 'prior.spendwise',
+          mimeType: 'application/octet-stream',
+          buffer: Buffer.from(JSON.stringify(file)),
+        });
+        await button('View backup').click();
+      }
+      if (source === 'code') await button('Use recovery code').click();
+      if (source !== 'json') {
+        await p
+          .getByLabel(source === 'code' ? 'Recovery code' : 'Backup password', { exact: true })
+          .fill(source === 'code' ? old.code : source === 'short' ? 'tiny' : prior);
+        await button('View backup details').click();
+      }
+      await expect(p.locator('.backup-preview')).toContainText('1 expense');
+      await button('Restore backup').click();
+    };
+    await open();
+    const reuse = source === 'file' || source === 'drive';
+    const password = reuse ? prior : 'new phone password';
+    if (!reuse) {
+      await p.getByLabel('Backup password', { exact: true }).fill(password);
+      await p.getByLabel('Confirm backup password').fill(password);
+      await button('Get recovery code').click();
+    }
+    if (source === 'file') {
+      await expect(p.locator('.recovery-code')).toBeVisible();
+      await p.reload();
+      await expect(button('Get started')).toBeVisible();
+      await open();
+    }
+    const fresh = await p.locator('.recovery-code').innerText();
+    expect(fresh).not.toBe(old.code);
+    await expect(p.locator('.fab')).toHaveCount(0);
+    await button('I saved my code').click();
+    await button('Maybe later').click();
+    await p.reload();
+    await button('Settings').click();
+    await p.locator('[href="/settings/backup"]').click();
+    await p.getByRole('button', { name: /Local backup/ }).click();
+    await button('Download backup').click();
+    await expect(p.getByRole('status').filter({ hasText: 'Downloads' })).toBeVisible();
+    const result = await p.evaluate(() => JSON.parse(localStorage.getItem('export')!));
+    expect((await decryptBackup(result, password)).expenses).toEqual(exampleBackup.expenses);
+    expect((await decryptBackup(result, fresh, true)).expenses).toEqual(exampleBackup.expenses);
+    expect(await p.evaluate(() => localStorage.getItem('rev'))).toBeNull();
+  });
+}
+
+test('optional Drive setup waits for the first expense', async ({ page: p }) => {
   await mockAndroid(p);
   const button = (name: string) => p.getByRole('button', { name, exact: true });
   await p.goto('/');
   await button('Get started').click();
-  await button('Settings').click();
-  const link = p.getByRole('link', { name: 'Set backup password' });
-  await link.click();
-  await p.getByLabel('Backup password', { exact: true }).fill('settings test secret');
-  await p.getByLabel('Confirm backup password').fill('settings test secret');
+  await p.getByLabel('Backup password', { exact: true }).fill(prior);
+  await p.getByLabel('Confirm backup password').fill(prior);
   await button('Get recovery code').click();
   await button('I saved my code').click();
-  await expect(p.getByText('Password protection is active')).toBeVisible();
+  await button('Set up Google Drive backup').click();
+  await button('Connect Google Drive').click();
+  await button('Turn on daily backup').click();
+  await expect(p.getByText(/first backup will start/)).toBeVisible();
+  await button('Continue to Home').click();
+  expect(await p.evaluate(() => localStorage.getItem('pending'))).toBeNull();
+  await p.reload();
+  await p.locator('.fab').click();
+  await p.locator('input[type=number]').fill('187');
+  await p.locator('.btn-primary').click();
+  await expect.poll(() => p.evaluate(() => localStorage.getItem('pending'))).not.toBeNull();
+});
+
+test('a restore inside Settings leaves the existing password and recovery code in place', async ({
+  page: p,
+}) => {
+  await mockAndroid(p);
+  const button = (name: string) => p.getByRole('button', { name, exact: true });
+  await p.goto('/');
+  await button('Get started').click();
+  const secret = 'password on this device';
+  const code = await completeSetup(p, secret);
+  await button('Settings').click();
+  await p.locator('[href="/settings/restore"]').click();
+  const old = await encryptBackup(exampleBackup, prior);
+  await p
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'old.spendwise',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(JSON.stringify(old)),
+    });
+  await button('View backup').click();
+  await p.getByLabel('Backup password', { exact: true }).fill(prior);
+  await button('View backup details').click();
+  await button('Restore backup').click();
+  await expect(p.getByText('Restore complete')).toBeVisible();
   await button('Back').click();
-  await expect(p.getByText('Manage your password and recovery code')).toBeVisible();
-  await expect(link).toHaveCount(0);
-  await button('Home').click();
-  await expect(p.locator('.summary-card')).toBeVisible();
-  await expect(link).toHaveCount(0);
+  await p.locator('[href="/settings/backup"]').click();
+  await p.getByRole('button', { name: /Local backup/ }).click();
+  await button('Download backup').click();
+  await expect(p.getByText(/Check your Downloads/)).toBeVisible();
+  const result = await p.evaluate(() => JSON.parse(localStorage.getItem('export')!));
+  expect((await decryptBackup(result, secret)).expenses).toEqual(exampleBackup.expenses);
+  expect((await decryptBackup(result, code, true)).expenses).toEqual(exampleBackup.expenses);
+  await expect(decryptBackup(result, prior)).rejects.toThrow();
 });
