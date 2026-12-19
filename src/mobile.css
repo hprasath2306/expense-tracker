@@ -1177,3 +1177,18 @@ input::placeholder {
  border-radius:12px;
  user-select:all;
 }
+
+.password-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.password-status svg {
+  flex: none;
+  color: var(--brand);
+}
+.settings button.setting {
+  background: transparent;
+  width: 100%;
+  text-align: left;
+}

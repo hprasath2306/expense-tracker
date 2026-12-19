@@ -134,13 +134,15 @@ test('Android stages only encrypted data, restores on web and stops on disconnec
   await button('Back').click();
 
   await p.locator('[href="/settings/password"]').click();
+  await expect(p.getByText('Password protection is active')).toBeVisible();
+  await expect(p.locator('input[type=password]')).toHaveCount(0);
   await button('Forgot password?').click();
+  await expect(p.getByRole('alert')).toContainText('Verification cancelled');
+  await expect(p.locator('input[type=password]')).toHaveCount(0);
+  await button('Change backup password').click();
+  await p.getByLabel('Current backup password').fill(secret);
   await p.getByLabel('New backup password').fill('new password sample');
   await p.getByLabel('Confirm backup password').fill('new password sample');
-  await button('Get recovery code').click();
-  await expect(p.getByRole('alert')).toContainText('Verification cancelled');
-  await button('Use current password').click();
-  await p.getByLabel('Current backup password').fill(secret);
   await button('Get recovery code').click();
   await button('I saved my code').click();
   await expect(p.getByRole('alert')).toContainText('Password unchanged');
@@ -322,6 +324,8 @@ test('existing Drive users keep their old setup until a new copy is verified', a
   const pending = () => p.evaluate(() => JSON.parse(localStorage.getItem('pending') || '{}'));
   await expect.poll(async () => (await pending()).version).toBe(1);
   await p.locator('[href="/settings/password"]').click();
+  await expect(p.locator('input[type=password]')).toHaveCount(0);
+  await button('Set up recovery').click();
   await p.getByLabel('Current backup password').fill(old);
   await p.getByLabel('New backup password').fill('my new backup password');
   await p.getByLabel('Confirm backup password').fill('my new backup password');
@@ -332,6 +336,8 @@ test('existing Drive users keep their old setup until a new copy is verified', a
   await p.evaluate(() => localStorage.setItem('online', 'yes'));
   await button('I saved my code').click();
   await expect(p.getByText(/new copy was verified/)).toBeVisible();
+  await expect(button('Set up recovery')).toHaveCount(0);
+  await expect(p.getByText('Password protection is active')).toBeVisible();
   const verified = await p.evaluate(() => JSON.parse(localStorage.getItem('verified')!));
   expect(verified.version).toBe(2);
   await button('Back').click();
@@ -343,4 +349,57 @@ test('existing Drive users keep their old setup until a new copy is verified', a
   await expect(p.getByText(/Weekly.*19:15/)).toBeVisible();
   await button('Back up now').click();
   await expect.poll(async () => (await pending()).salt).toBe(verified.salt);
+});
+
+test('protection overview survives reopening, code replacement and verified reset', async ({
+  page: p,
+}) => {
+  await mockAndroid(p);
+  const button = (name: string) => p.getByRole('button', { name, exact: true });
+  const protection = p.getByText('Password protection is active');
+  await p.goto('/');
+  await button('Get started').click();
+  await button('Settings').click();
+  await p.locator('[href="/settings/password"]').click();
+  const original = 'only for this test';
+  await p.getByLabel('Backup password', { exact: true }).fill(original);
+  await p.getByLabel('Confirm backup password').fill(original);
+  await button('Get recovery code').click();
+  const code = await p.locator('.recovery-code').innerText();
+  await button('I saved my code').click();
+  await expect(protection).toBeVisible();
+  await p.reload();
+  await expect(protection).toBeVisible();
+  await expect(p.locator('input[type=password]')).toHaveCount(0);
+  await button('Recovery code').click();
+  await expect(p.getByText(code)).toHaveCount(0);
+  await p.getByLabel('Current backup password').fill('wrong');
+  await button('Generate new code').click();
+  await expect(p.getByRole('alert')).toContainText('check your password');
+  await p.getByLabel('Current backup password').fill(original);
+  await button('Generate new code').click();
+  expect(await p.locator('.recovery-code').innerText()).not.toBe(code);
+  await button('I saved my code').click();
+  await expect(p.getByRole('status').filter({ hasText: 'Recovery code replaced' })).toBeVisible();
+  await button('Change backup password').click();
+  await p.getByLabel('Current backup password').fill(original);
+  await button('Cancel').click();
+  await button('Recovery code').click();
+  await expect(p.getByLabel('Current backup password')).toHaveValue('');
+  await p.getByLabel('Current backup password').fill(original);
+  await button('Generate new code').click();
+  await expect(button('I saved my code')).toBeVisible();
+  await p.reload();
+  await p.evaluate(() => localStorage.setItem('unlock', 'yes'));
+  await button('Forgot password?').click();
+  await expect(p.getByLabel('Current backup password')).toHaveCount(0);
+  await p.getByLabel('New backup password').fill('changed test password');
+  await p.getByLabel('Confirm backup password').fill('changed test password');
+  await button('Get recovery code').click();
+  await button('I saved my code').click();
+  await expect(protection).toBeVisible();
+  await button('Recovery code').click();
+  await p.getByLabel('Current backup password').fill('changed test password');
+  await button('Generate new code').click();
+  await expect(button('I saved my code')).toBeVisible();
 });

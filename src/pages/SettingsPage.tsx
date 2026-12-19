@@ -258,7 +258,7 @@ export default function SettingsPage() {
                 <Row
                   to="password"
                   icon={KeyRound}
-                  detail="Set up recovery or change your password"
+                  detail="Manage your password and recovery code"
                 />
               )}
               <Row
