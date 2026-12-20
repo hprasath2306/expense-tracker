@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  KeyRound,
   ShieldCheck,
   CircleHelp,
   Mail,
@@ -24,9 +23,7 @@ import { android, driveIsHealthy, driveStatus } from '../utils/drive';
 import { version } from '../../package.json';
 import { Contact, Questions } from './Support';
 
-import { BackupPassword } from '../components/BackupPassword';
 const titles = {
-  password: 'Backup password',
   faq: 'Frequently asked questions',
   contact: 'Contact support',
   appearance: 'Appearance',
@@ -188,7 +185,7 @@ export default function SettingsPage() {
         const status = await driveStatus();
         if (active) {
           setAutomatic(driveIsHealthy(status, Date.now()));
-          setPaused(!!status.paused);
+          setPaused(status.paused || status.needsConsent);
         }
       } catch {
         if (active) setAutomatic(false);
@@ -246,7 +243,7 @@ export default function SettingsPage() {
                 icon={Download}
                 detail={
                   paused
-                    ? 'Drive backups paused. Review your records.'
+                    ? 'Drive backups paused. Check backup settings.'
                     : automatic
                       ? 'Automatic Google Drive backup is on'
                       : android
@@ -254,13 +251,6 @@ export default function SettingsPage() {
                         : last
                 }
               />
-              {android && (
-                <Row
-                  to="password"
-                  icon={KeyRound}
-                  detail="Manage your password and recovery code"
-                />
-              )}
               <Row
                 to="restore"
                 icon={Upload}
@@ -343,7 +333,6 @@ export default function SettingsPage() {
       )}
       {tab === 'privacy' && <Privacy />}
       {tab === 'storage' && <Storage />}
-      {tab === 'password' && android && <BackupPassword />}
       {tab === 'backup' && <Backup />}
       {tab === 'delete' && <Delete />}
       {tab === 'restore' && <RestoreSettings />}

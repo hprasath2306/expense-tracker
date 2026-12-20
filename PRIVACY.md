@@ -1,4 +1,4 @@
-# SpendHush 1.3 privacy and recovery
+# SpendHush privacy and recovery
 
 ## Before updating
 
@@ -22,9 +22,9 @@ Protection applies to the current stored records. It cannot guarantee removal of
 
 ## Back up and recover
 
-Create an encrypted backup in Settings. Store the file separately from the device and save its password independently. Check the download before deleting anything. The reminder tracks download requests. The browser decides where files are saved and whether the destination syncs.
+Save a backup in Settings. Anyone with a new file can read it. Keep the file somewhere private and separate from the device. Check the download before deleting anything. The reminder tracks download requests. The browser decides where files are saved and whether the destination syncs.
 
-Choose Restore from backup on a new device. Unlock the file with its original password or matching recovery code. Set up backup protection separately for future files on the new phone. Restoring within an existing session preserves that session's protection settings. Merge keeps local records when IDs or budget months match. Replace discards the current ledger after confirmation. If locked out, use the forgotten PIN or password flow to replace local data from a backup or reset it. Neither option unlocks the original records.
+Choose Restore from backup on a new device. Only older encrypted files need their original password or matching recovery code. Merge keeps local records when IDs or budget months match. Replace discards the current ledger after confirmation. If locked out, use the forgotten PIN or password flow to replace local data from a backup or reset it. Neither option unlocks the original records.
 
 ## Appearance and privacy
 
@@ -40,4 +40,4 @@ To test an upgrade, build the new version and run `node tests/upgrade.mjs path/t
 
 ## Optional Android Drive backup
 
-For the current disclosure, see [the public privacy policy](public/download/privacy.html). The Android app uploads encrypted snapshots directly to the selected Drive account and verifies checksums. A local list of file IDs, checksums, timestamps and expense counts supports voluntary cleanup and deletion protection. See [backup and recovery](DEVELOPMENT.md#drive-backup-and-recovery) for the rules.
+For the current disclosure, see [the public privacy policy](public/download/privacy.html). The Android app uploads readable snapshots directly to the selected Drive account and verifies checksums. A local list of file IDs, checksums, timestamps and expense counts supports voluntary cleanup and deletion protection. See [backup and recovery](DEVELOPMENT.md#drive-backup-and-recovery) for the rules.

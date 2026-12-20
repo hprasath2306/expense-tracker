@@ -106,11 +106,10 @@ export function Privacy() {
       </p>
       {android && (
         <p>
-          Google Drive backup is optional. When enabled, SpendHush encrypts your records here and
-          sends the encrypted files to your Drive. Google can see file names, sizes and upload
-          times. Deleting local data stops backups and leaves files already in Drive. If you choose
-          Smart storage, older scheduled backups from this phone can move to Drive trash after a
-          verified upload. You can review backups in Settings before restoring.
+          Google Drive backup is optional. New backups go directly to your Drive without a backup
+          password. Deleting local data stops backups and leaves files already in Drive. If you
+          choose Smart storage, older scheduled backups from this phone can move to Drive trash
+          after a verified upload. You can review backups in Settings before restoring.
         </p>
       )}
       <details>
@@ -121,15 +120,11 @@ export function Privacy() {
         </p>
       </details>
       <details>
-        <summary>Why does a backup need its own password?</summary>
+        <summary>Who can read a backup?</summary>
         <p>
-          A backup is a separate file you can take to another phone. Use the password you chose when
-          saving the file to open it later. If you saved a recovery code for that backup, you can
-          use it instead.
-        </p>
-        <p>
-          New backup files always require a password. Keep older unprotected files private. Anyone
-          with a copy can read them.
+          Anyone with access to a new backup file can read your records. Keep local files and your
+          Drive folder private. Older encrypted files still need their original password or recovery
+          code.
         </p>
       </details>
       <details>

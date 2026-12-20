@@ -110,6 +110,9 @@ public final class BackupWorker extends Worker {
                 int count;
                 boolean immediate = getTags().contains(NOW);
                 synchronized (STATE) {
+                    // An upgrade must never upload an old queued file or silently change privacy.
+                    if (!p.getBoolean("readable", false) || !p.getBoolean("readableSnapshot", false))
+                        return Result.success();
                     if (p.getBoolean("paused", false)) return Result.success();
                     String mode = p.getString("mode","daily");
                     immediate = immediate || p.getBoolean("requested", false);

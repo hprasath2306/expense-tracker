@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-const local = 'local test phrase 123',
-  backup = 'backup test phrase 456';
+const local = 'local test phrase 123';
 const click = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).click();
 async function start(p: Page) {
   await p.goto('/');
@@ -108,15 +107,13 @@ test('encrypted ledger and portable backup, unlock and reset', async ({ page: p,
   await p.getByLabel('App password', { exact: true }).fill(local);
   await click(p, 'Unlock');
   await setting(p, 'backup');
-  await p.getByLabel('Backup password', { exact: true }).fill(backup);
-  await p.getByLabel('Confirm backup password').fill(backup);
   const downloaded = p.waitForEvent('download');
   await click(p, 'Download backup');
   const file = await downloaded;
   expect(file.suggestedFilename()).toMatch(/[.]spendwise$/);
   const path = await file.path();
-  expect(JSON.parse(await readFile(path, 'utf8')).app).toBe('spendwise-encrypted');
-  expect(await readFile(path, 'utf8')).not.toContain('Sample receipt');
+  expect(JSON.parse(await readFile(path, 'utf8')).app).toBe('spendwise');
+  expect(await readFile(path, 'utf8')).toContain('Sample receipt');
   const other = await browser.newPage();
   await other.goto('http://127.0.0.1:4329/');
   await click(other, 'Restore from backup');
@@ -126,11 +123,6 @@ test('encrypted ledger and portable backup, unlock and reset', async ({ page: p,
     buffer: await readFile(path),
   });
   await click(other, 'View backup');
-  await other.getByLabel('Backup password').fill('wrong');
-  await click(other, 'View backup details');
-  await expect(other.getByRole('alert')).toBeVisible();
-  await other.getByLabel('Backup password').fill(backup);
-  await click(other, 'View backup details');
   await expect(other.locator('.backup-preview strong')).toHaveText('\u20b9157.86');
   await expect(other.getByLabel('New app password')).toHaveCount(0);
   await click(other, 'Restore backup');

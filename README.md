@@ -36,15 +36,13 @@ SpendHush has no central copy of your expenses. **If you lose your phone or clea
 Open **Settings → Save a backup** and choose either option.
 
 - **Local backup** lets you save a file yourself. Keep a copy somewhere you can reach without your phone. You can set a reminder in Settings.
-- **Google Drive backup** saves an encrypted copy to your own Google Drive. Connect your account and select daily, every three days, weekly, monthly or manual backups. You can choose a preferred time or tap **Back up now**.
+- **Google Drive backup** saves a copy to your own Google Drive. Connect your account and select daily, every three days, weekly, monthly or manual backups. You can choose a preferred time or tap **Back up now**.
 
 Automatic backups skip empty or unchanged records. Android may delay an upload until the phone has internet or enough battery power. Check **Last verified upload** to see when the last copy reached Drive.
 
-**On your first use**, choose a backup password of at least 12 characters and keep the recovery code away from your phone. This works offline. One password protects new local and Drive backups. You still need to save a file or turn on Drive backups. Use your phone screen lock to protect access to the app.
+**Keep backups private.** New local and Drive files can be read without a password. Anyone with access to a file can see your records. Use your phone screen lock and keep the Drive folder private.
 
-**Already using SpendHush?** If you already set up a shared password and recovery code, you can continue as usual. Otherwise, finish setup before editing expenses. For older Drive setups, confirm your existing password and save your new code. SpendHush verifies a new Drive copy before switching. If you are offline, you can still view expenses and export an encrypted copy. Use Drive help if you need to reconnect or explicitly stop automatic backups.
-
-**If you forget the password**, choose **Use recovery code** during restore. If your records are still on the phone, choose **Forgot password?** and confirm your screen lock to set a new password. Earlier copies need their original password or matching code. Support cannot unlock them.
+**Updating from an earlier version?** Open **Settings → Save a backup → Google Drive backup** to allow future backups without a password. Existing Drive backups pause until you choose. Older encrypted files still need their original password or matching recovery code.
 
 ### What if I delete an expense by mistake?
 
@@ -58,8 +56,8 @@ Restoring a backup leaves the saved copy in Drive. If your expense count drops b
 
 - **First install** — Download the Android installation file (APK) from the [official download page](https://spendwise-ly.vercel.app/download/) and open it on a phone or tablet running Android 7 or later.
 - **Updating SpendHush or SpendWise** — SpendWise was the previous name. If you installed it from our website, save a backup, open the latest APK on the same device and tap **Update**. Do not uninstall the existing app.
-- **Moving to a new phone** — On the welcome screen, choose **Restore from backup**. Open a saved file or connect the same Google Drive account. After you confirm the restore, save the fresh recovery code. Your verified password becomes the backup password for this phone. If you used a recovery code, a short password or a readable JSON file, choose a new password first. The fresh code opens future copies only. Save a new backup and compare your totals before clearing the old phone.
-- **Moving from the old browser version** — Open the original browser on the same device and save a password-protected backup. Restore the file in the Android app. The Android APK is the only supported version going forward.
+- **Moving to a new phone** — On the welcome screen, choose **Restore from backup**. Open a saved file or connect the same Google Drive account. Confirm the restore to open Home. Save a new backup and compare your totals before clearing the old phone.
+- **Moving from the old browser version** — Open the original browser on the same device and save a backup. Restore the file in the Android app. The Android APK is the only supported version going forward.
 
 A backup captures your records at a point in time. If you use a phone and a tablet, adding an expense on one device won’t automatically update the other.
 

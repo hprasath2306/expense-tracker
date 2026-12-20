@@ -27,22 +27,25 @@ function Options({ initial, update }: { initial: State; update: (s: State) => vo
   return (
     <Task
       secondary={initial.enabled}
-      showSubmit={!initial.enabled || changed}
+      showSubmit={initial.needsConsent || !initial.enabled || changed}
       label={
-        initial.enabled
-          ? 'Save backup settings'
-          : mode === 'daily'
-            ? 'Turn on daily backup'
-            : manual
-              ? 'Save first backup'
-              : 'Start backups'
+        initial.needsConsent
+          ? 'Allow backups without a password'
+          : initial.enabled
+            ? 'Save backup settings'
+            : mode === 'daily'
+              ? 'Turn on daily backup'
+              : manual
+                ? 'Save first backup'
+                : 'Start backups'
       }
       run={async () => {
         const hasRecords = session.data.expenses.length > 0;
         if (!initial.enabled && manual)
           check(hasRecords, 'Add an expense before making a manual backup.');
         await drive.configure(schedule);
-        if (!initial.enabled && hasRecords) await snapshot(session, true);
+        if ((!initial.enabled || initial.needsConsent) && hasRecords && !initial.paused)
+          await snapshot(session, true);
         else if (!manual) await snapshot(session);
 
         update(await driveStatus());
@@ -143,9 +146,9 @@ export default function DriveBackup() {
   }, []);
   return (
     <section className="stack drive-backup">
-      {!state?.connected && (
-        <p>Save encrypted copies to your own Google Drive. Choose when to back up.</p>
-      )}
+      <p>
+        Anyone with access to a new backup in Drive can read your expenses. Keep the folder private.
+      </p>
       {failed && <p role="alert">Could not check Google Drive backup status.</p>}
       {state && (
         <>
@@ -156,7 +159,12 @@ export default function DriveBackup() {
                 await drive.connect();
                 const current = await driveStatus();
                 set(current);
-                if (current.enabled && !current.paused && current.mode !== 'manual')
+                if (
+                  current.enabled &&
+                  !current.needsConsent &&
+                  !current.paused &&
+                  current.mode !== 'manual'
+                )
                   await snapshot(session, true);
               }}
             />
@@ -164,7 +172,13 @@ export default function DriveBackup() {
           {state.connected && (
             <>
               <p>{state.email || 'Google Drive connected'}</p>
-              {state.enabled && (
+              {state.needsConsent && (
+                <p role="status">
+                  Backups are paused. New copies will no longer have a password. Your older files
+                  keep their original protection.
+                </p>
+              )}
+              {state.enabled && !state.needsConsent && (
                 <>
                   <div className="drive-status">
                     <strong>
@@ -221,7 +235,7 @@ export default function DriveBackup() {
                   )}
                 </>
               )}
-              {state.enabled ? (
+              {state.enabled && !state.needsConsent ? (
                 <details className="drive-actions">
                   <summary className="drive-action">
                     <SlidersHorizontal size={20} aria-hidden="true" />
@@ -230,7 +244,6 @@ export default function DriveBackup() {
                   </summary>
                   <div className="drive-preferences">
                     <Options initial={state} update={set} />
-                    <p>Manage your password and recovery code in Settings under Backup password.</p>
                   </div>
                 </details>
               ) : (

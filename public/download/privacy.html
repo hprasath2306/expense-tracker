@@ -28,32 +28,27 @@
         </p>
         <p>
           Anyone who can open the app on an unlocked device can see the records. Use your device
-          screen lock. A backup password protects the backup file. It does not lock the app.
+          screen lock. New local and Drive backups are readable by anyone with file access. Keep copies private.
         </p>
         <h2>Optional Google Drive backups on Android</h2>
         <p>
           If you connect Drive, Google Play services handles sign-in. SpendHush requests the
           drive.file permission to find or create the SpendHush Backups folder (including the former
-          SpendWise folder), list and restore backups, write encrypted copies and check that uploads
+          SpendWise folder), list and restore backups, write backup copies and check that uploads
           succeeded. This permission covers files created with or opened through SpendHush. We do
           not request access to your whole Drive.
         </p>
         <p>
           SpendHush uses your Google account identifier and available email address on the device to
           show and check which account receives backups. Google issues temporary access credentials.
-          SpendHush does not receive your Google password. It encrypts the backup on the device
-          before sending it directly to Google Drive. Google can see account information, file
-          names, sizes and times. Your Google account is subject to
+          SpendHush does not receive your Google password. New backups go directly to Google Drive without a backup password. Google can process file contents and metadata. Your Google account is subject to
           <a href="https://policies.google.com/privacy">Google&rsquo;s privacy policy</a>.
         </p>
         <p>
-          The device keeps an encryption key for future backups, a pending encrypted copy and upload
-          status. Setting up a backup password is required to track expenses. Google Drive remains
-          optional. On a new phone, SpendHush can reuse your verified password for new backups.
-          Save your new recovery
-          code separately. You can use your phone screen lock to reset a password for future copies.
-          Older files still require their original password or matching code. Support cannot unlock them. To restore, choose a Drive
-          backup or open a downloaded file in SpendHush. New local backups require a password. Older unprotected JSON backups can still be restored. Emergency recovery exports may contain readable records.
+          The device keeps a pending copy and upload status for optional Drive backups.
+          Existing Drive users can resume backups after reviewing this change.
+          Older encrypted files still require their original password or matching recovery code.
+          Support cannot unlock them. Restore from Drive or a saved file in SpendHush.
         </p>
         <h2>Retention and deletion</h2>
         <p>

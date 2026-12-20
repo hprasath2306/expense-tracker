@@ -67,21 +67,26 @@ final class DriveApi {
         return send(API + "about?fields=user(permissionId,emailAddress)", null, null).getJSONObject("user");
     }
 
-    private List<String> folders() throws Exception {
+    private List<String> folders(boolean forUpload) throws Exception {
         String mime = "application/vnd.google-apps.folder";
         String query = "trashed=false and 'me' in owners and mimeType='" + mime +
             "' and appProperties has { key='spendwise' and value='backups' }";
-        JSONObject result = send(API + "files?spaces=drive&fields=incompleteSearch,files(id)&q=" +
+        JSONObject result = send(API + "files?spaces=drive&fields=incompleteSearch,files(id,shared)&q=" +
             URLEncoder.encode(query, "UTF-8"), null, null);
         if (result.optBoolean("incompleteSearch")) throw new IOException();
         JSONArray files = result.getJSONArray("files");
         List<String> ids = new ArrayList<>();
-        for (int i=0; i<files.length(); i++) ids.add(files.getJSONObject(i).getString("id"));
+        for (int i=0; i<files.length(); i++) {
+            JSONObject folder = files.getJSONObject(i);
+            // Users may have shared their old folder while backups were encrypted.
+            if (forUpload && folder.optBoolean("shared", true)) continue;
+            ids.add(folder.getString("id"));
+        }
         return ids;
     }
 
     private String folder() throws Exception {
-        List<String> ids = folders();
+        List<String> ids = folders(true);
         if (!ids.isEmpty()) return ids.get(0);
         String mime = "application/vnd.google-apps.folder";
         JSONObject metadata = new JSONObject().put("name", "SpendHush Backups")
@@ -97,7 +102,7 @@ final class DriveApi {
         return result.toString();
     }
 
-    String upload(byte[] encrypted) throws Exception {
+    String upload(byte[] contents) throws Exception {
         String boundary = UUID.randomUUID().toString();
         String name = "SpendHush-" + new java.text.SimpleDateFormat(
             "yyyy-MM-dd-HHmmss", Locale.US).format(new Date()) + ".spendwise";
@@ -106,18 +111,18 @@ final class DriveApi {
         body.write(("--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" +
             meta + "\r\n--" + boundary + "\r\nContent-Type: application/octet-stream\r\n\r\n")
             .getBytes(StandardCharsets.UTF_8));
-        body.write(encrypted);
+        body.write(contents);
         body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
         JSONObject result = send(UPLOAD, "multipart/related; boundary=" + boundary, body.toByteArray());
-        if (!digest(encrypted).equalsIgnoreCase(result.getString("sha256Checksum")))
+        if (!digest(contents).equalsIgnoreCase(result.getString("sha256Checksum")))
             throw new IOException("Upload verification failed");
         return result.getString("id");
     }
 
-    // Restrict history to private, app-created backups, including pre-rename files.
+    // Restrict history to owned, app-created backups, including pre-rename files.
     Map<String, JSONObject> history() throws Exception {
         Map<String, JSONObject> found = new LinkedHashMap<>();
-        for (String parent : folders()) {
+        for (String parent : folders(false)) {
             String q = "trashed=false and 'me' in owners and '" + parent + "' in parents";
             String base = API + "files?spaces=drive&pageSize=1000&orderBy=createdTime%20desc" +
                 "&fields=nextPageToken,incompleteSearch,files(id,name,createdTime,sha256Checksum,shared)&q=" +

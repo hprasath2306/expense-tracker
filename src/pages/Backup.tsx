@@ -1,14 +1,14 @@
 import { ChevronDown, HardDrive, Cloud } from 'lucide-react';
 import { dayLabel, money, sum } from '../utils/period';
 import { ask } from '../utils/confirm';
-import { confirmSecret } from '../utils/storage';
+
 import { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { check, download, merge, readBackup, type Ledger } from '../utils/storage';
-import { decryptBackup, encryptBackup, encryptWithKey } from '../utils/crypto';
+import { decryptBackup } from '../utils/crypto';
 import { Task, Secret } from '../components/Privacy';
 import DriveHistory from '../components/DriveHistory';
-import { android, drive, commonKey } from '../utils/drive';
+import { android, drive, backupFile } from '../utils/drive';
 import DriveBackup from '../components/DriveBackup';
 
 export function Counts({ data }: { data: Ledger }) {
@@ -64,11 +64,8 @@ export function Backup() {
   );
 }
 export function LocalBackup({ emergency = false }: { emergency?: boolean }) {
-  const shared = android && !emergency;
   const { session, preferences } = useApp();
-  const [password, set] = useState(''),
-    [again, repeat] = useState(''),
-    [done, finish] = useState(false);
+  const [done, finish] = useState(false);
   return (
     <>
       <p>Save a copy of your records somewhere you can reach if you lose this phone.</p>
@@ -76,38 +73,12 @@ export function LocalBackup({ emergency = false }: { emergency?: boolean }) {
       <Task
         label="Download backup"
         run={async () => {
-          const key = shared ? await commonKey() : undefined;
-          if (shared) check(key, 'Could not read your backup settings. Reopen SpendHush.');
-          if (!key) confirmSecret(password, again);
-          const b = {
-            ...session.data,
-            app: 'spendwise',
-            version: 1,
-            exportedAt: new Date().toISOString(),
-          };
-          await download(
-            key ? await encryptWithKey(b, key) : await encryptBackup(b, password),
-            'spendwise',
-          );
-          set('');
-          repeat('');
+          await download(backupFile(session), 'spendwise');
           finish(true);
           if (!emergency) await preferences({ last: Date.now(), snooze: 0 });
         }}
       >
-        {shared ? (
-          <p>Your saved backup password protects this file.</p>
-        ) : (
-          <>
-            {emergency && <p>This password is only for this emergency copy.</p>}
-            <p>
-              Choose a password of at least 12 characters. Keep it safe. You will need it to restore
-              this backup.
-            </p>
-            <Secret label="Backup password" value={password} set={set} />
-            <Secret label="Confirm backup password" value={again} set={repeat} />
-          </>
-        )}
+        <p>Anyone with this file can read your expenses. Keep it somewhere private.</p>
       </Task>
       {done && (
         <p role="status">
@@ -126,7 +97,7 @@ export function Restore({
   hidden = false,
 }: {
   local?: Ledger;
-  restore: (data: Ledger, verified?: string) => Promise<void>;
+  restore: (data: Ledger) => Promise<void>;
   emergency?: boolean;
   recovery?: boolean;
   hidden?: boolean;
@@ -136,9 +107,7 @@ export function Restore({
   const [password, set] = useState(''),
     [encrypted, mark] = useState(false);
   const [preview, show] = useState<ReturnType<typeof readBackup>>();
-  const [verified, remember] = useState<string>();
-  function review(data: ReturnType<typeof readBackup>, credential?: string) {
-    remember(android && !local && !recovery ? credential : undefined);
+  function review(data: ReturnType<typeof readBackup>) {
     set('');
     show(data);
   }
@@ -171,7 +140,7 @@ export function Restore({
               );
               parsed = await decryptBackup(parsed, password, useCode);
             }
-            review(readBackup(parsed), protectedFile && !useCode ? password : undefined);
+            review(readBackup(parsed));
           }}
         >
           <label>
@@ -216,7 +185,7 @@ export function Restore({
             className="link"
             onClick={() => {
               show(undefined);
-              remember(undefined);
+
               choose(false);
               select(undefined);
               mark(false);
@@ -283,15 +252,10 @@ export function Restore({
               )
                 return;
               if (android && local) await drive.protectRestore();
-              await restore(combined && !replace ? combined.data : preview, verified);
+              await restore(combined && !replace ? combined.data : preview);
             }}
           >
-            {!local && (
-              <p>
-                The backup password protects the file. Anyone with access to this device can open
-                the restored records.
-              </p>
-            )}
+            {!local && <p>Anyone with access to this device can open the restored records.</p>}
           </Task>
         </>
       )}

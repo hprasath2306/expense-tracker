@@ -1,6 +1,6 @@
 # SpendWise Android test build
 
-The Android app bundles the React build in a Capacitor WebView. It uses separate storage from the Vercel web app. Keep the original installation and a verified encrypted export until you have restored and compared the records. Use sample records for the debug APK.
+The Android app bundles the React build in a Capacitor WebView. It uses separate storage from the Vercel web app. Keep the original installation and a verified, private export until you have restored and compared the records. Use sample records for the debug APK.
 
 ## Local build
 
@@ -18,14 +18,14 @@ Register the debug signing certificate SHA-1 and package com.hprasath.spendwise 
 ## Test with sample records
 
 1. Add a sample expense. Open Settings > Save a backup > Connect Google Drive on an Android device with Google Play services.
-2. Select a test account, create a separate backup password and turn on daily backup. Keep the password outside the phone. Check the verified upload time and the SpendHush Backups folder (SpendWise Backups on existing installations) in Google Drive.
-3. Download the .spendwise file from Drive. On a separate clean installation or browser profile choose Restore from backup. Verify a wrong password fails, then check counts and amounts with the right password.
+2. Select a test account and turn on daily backup. On upgrades, confirm backups are paused until you allow password-free uploads. Check the verified upload time and the SpendHush Backups folder (SpendWise Backups on existing installations) in Google Drive.
+3. Download the .spendwise file from Drive. On a separate clean installation or browser profile choose Restore from backup. Check counts and amounts without a password. Test an older encrypted file separately with incorrect and correct credentials.
 4. Make another edit offline. Open the app to confirm the new expense is saved. Return online, leave the app closed without force-stopping it, and verify that the next scheduled upload contains that edit. Older snapshots must remain available.
 5. Disconnect, then verify further edits do not create new files. Deleting local records also stops future uploads. An upload already sent may finish. Existing Drive files and the Google account grant are managed separately by the user.
 
 ## Backup design and limits
 
-A non-exportable encryption-only Web Crypto key is persisted in the app's IndexedDB. Legacy Drive setups continue using version 1. Version 2 stores a random data key wrapped separately by the password and recovery code, with fresh IVs for snapshots. The device keeps the wrapped keys alongside the encryption-only key. Password changes on an active Drive setup require a verified upload before replacing the local key. Never clear app data to test an upgrade on a real user's phone. The native worker reads a private encrypted file and requests access from Google Play services. It verifies the Drive account before upload and compares Drive's SHA-256 checksum before recording success. No plaintext ledger or backup password is required by the worker.
+Local and Drive backups use the readable version 1 ledger in a .spendwise file. Older encrypted versions 1 and 2 remain restorable. Never clear app data to test an upgrade on a real user's phone. The native worker reads a readable file in app-private storage and requests access from Google Play services. It verifies the Drive account before upload and compares Drive's SHA-256 checksum before recording success. New uploads skip folders marked as shared.
 
 Android schedules a daily check at the preferred time (default 6 am), unless manual mode is selected. Network, battery and OS limits can delay it. The worker skips snapshots already uploaded. Keep all backups is the default. Test opt-in Smart storage using disposable data only. Verify that manual, legacy and other-device copies remain, and that restoring never starts cleanup. Empty expense histories are skipped. A local save and staging are separate operations. Reopening the unlocked app gives it another opportunity to stage the latest records. Check Settings for the last confirmed upload. Google testing grants can require reconnection after seven days. Drive can see account and file metadata.
 

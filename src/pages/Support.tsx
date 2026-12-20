@@ -87,15 +87,14 @@ export function Questions() {
       <details>
         <summary>How do I move to another phone?</summary>
         <p>
-          On the old phone, open Settings and choose Save a backup. Save a password-protected file
-          and transfer it to your new phone. On the welcome screen, choose Restore from backup.
+          On the old phone, open Settings and choose Save a backup. Save a local backup file and
+          transfer it to your new phone. On the welcome screen, choose Restore from backup.
         </p>
         {android && (
           <p>
             With a verified Google Drive backup, you can use the same Google account on your new
-            Android phone instead. After restoring, save your fresh recovery code for new backups.
-            Keep the old password or code for earlier copies. Turn on Drive backups on the new phone
-            if you want them.
+            Android phone instead. Keep the password or code for older encrypted copies. Turn on
+            Drive backups on the new phone if you want them.
           </p>
         )}
         <p>
@@ -119,18 +118,11 @@ export function Questions() {
         </p>
       </details>
       <details>
-        <summary>What if I forgot my backup password?</summary>
+        <summary>How do I open an older encrypted backup?</summary>
         <p>
           When opening a backup, choose Use recovery code if you saved one for that file. Older
           files without recovery need their original password.
         </p>
-        {android && (
-          <p>
-            Still have your records? In Settings, choose Backup password, then Forgot password.
-            Confirm your phone screen lock to protect future copies. Keep older passwords and codes
-            for older files.
-          </p>
-        )}
         <p>Support cannot open encrypted files. Never share a password or recovery code.</p>
       </details>
       <details>
@@ -162,15 +154,8 @@ export function Questions() {
         <summary>Can anyone else see my expenses?</summary>
         <p>
           Anyone who can open SpendHush on your unlocked device can see your records. Use a screen
-          lock. New backup files require a password. Anyone with an older unprotected JSON file can
-          read it.
+          lock. Anyone with a new backup file can read it. Keep your backups private.
         </p>
-        {android && (
-          <p>
-            Optional Drive backups are encrypted on the device before upload. Google can see the
-            file name, size and upload time.
-          </p>
-        )}
       </details>
       <Link state={{ settings: true }} to="/settings/contact">
         Still need help? Contact support

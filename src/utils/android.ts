@@ -15,6 +15,7 @@ export type DriveFile = { id: string; date: string };
 type Status = Schedule & {
   connected: boolean;
   scheduled: boolean;
+  readable: boolean;
   email: string;
   last: number;
   error: string;
@@ -25,9 +26,6 @@ type Status = Schedule & {
   cleanupError: boolean;
 };
 interface DrivePlugin {
-  verifyDevice(): Promise<void>;
-  pendingBackup(): Promise<{ contents: string }>;
-  verifyMigration(options: { encrypted: string; count: number }): Promise<void>;
   saveFile(options: { name: string; contents: string }): Promise<void>;
   connect(): Promise<Status>;
   status(): Promise<Status>;
@@ -36,7 +34,7 @@ interface DrivePlugin {
   download(options: { id: string }): Promise<{ contents: string }>;
   protectRestore(): Promise<void>;
   stage(options: {
-    encrypted?: string;
+    contents?: string;
     revision: string;
     now: boolean;
     count: number;

@@ -60,6 +60,14 @@ function Reminder() {
     };
   }, []);
   if (cloud?.enabled) {
+    if (cloud.needsConsent)
+      return (
+        <aside className="remind panel">
+          <h3>Drive backups paused</h3>
+          <p>New backups will be readable without a password. Choose whether to continue.</p>
+          <Link to="/settings/backup">Review Google Drive backup</Link>
+        </aside>
+      );
     if (!expenses.length && !cloud.revision) return null;
     if (driveIsHealthy(cloud, now)) return null;
     return (

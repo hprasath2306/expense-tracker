@@ -15,10 +15,6 @@ import { check, download, type Ledger } from '../utils/storage';
 import { DeleteCheck, Privacy, Secret, Task } from '../components/Privacy';
 import { Restore } from './Backup';
 import { android } from '../utils/android';
-import { PasswordForm, RecoveryStep, type Prepared } from '../components/BackupPassword';
-import { prepareKey } from '../utils/crypto';
-import { stageInitial } from '../utils/drive';
-
 export function Gate({
   entry,
   error,
@@ -27,7 +23,7 @@ export function Gate({
 }: {
   entry?: Entry;
   error?: string;
-  enter: (s: Session, offer?: boolean) => void;
+  enter: (s: Session) => void;
   changed: () => void;
 }) {
   const [page, view] = useState('main'),
@@ -35,82 +31,40 @@ export function Gate({
   const [attempts, miss] = useState(0),
     [until, delay] = useState(0);
   const [copy, capture] = useState<Awaited<ReturnType<typeof rawCopy>>>();
-  const [initial, setup] = useState<{ data?: Ledger; adopted: boolean; next?: Prepared }>();
-  const [saving, busy] = useState(false);
   const pin = entry?.mode === 'pin';
   useEffect(() => {
     function back() {
-      if (saving) return;
-      setup(undefined);
       capture(undefined);
       view('main');
       set('');
     }
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
-  }, [saving]);
+  }, []);
   function go(to: string) {
     if (page === 'main') history.pushState({ gate: true }, '');
     view(to);
     set('');
   }
-  async function start(data?: Ledger, verified?: string) {
-    if (android && !copy) {
-      const adopted = !!verified && verified.trim().length >= 12;
-      const next = adopted ? await prepareKey(verified!) : undefined;
-      setup({ data, adopted, next });
-      go('setup');
-      return;
-    }
-    await finish(data);
-  }
-  async function finish(data?: Ledger, prepared?: Prepared) {
+  async function start(data?: Ledger) {
     const first = fresh(data);
     const next = await unlock(first, '');
-    if (prepared) await stageInitial(first.rev, prepared.material);
     if (copy) await recover(copy, next.entry);
     else await commit(undefined, next.entry);
     changed();
     void navigator.storage?.persist?.().catch(() => false);
     history.replaceState({}, '', '/');
-    enter(next, !!prepared);
+    enter(next);
   }
   return (
     <main className="gate panel stack">
       {page !== 'main' && (
-        <button disabled={saving} className="link" onClick={() => history.back()}>
+        <button className="link" onClick={() => history.back()}>
           Back
         </button>
       )}
       <div className="emblem">{entry ? <KeyRound /> : <ShieldCheck />}</div>
-      {page === 'setup' && initial ? (
-        initial.next ? (
-          <RecoveryStep
-            next={initial.next}
-            adopted={initial.adopted}
-            run={async () => {
-              busy(true);
-              try {
-                await finish(initial.data, initial.next);
-              } finally {
-                busy(false);
-              }
-            }}
-          />
-        ) : (
-          <>
-            <h1>Protect your backups</h1>
-            {initial.data && (
-              <p>Choose a new password to finish restoring. Your original file stays unchanged.</p>
-            )}
-            <PasswordForm
-              mode="setup"
-              cancel={() => history.back()}
-              ready={(next) => setup({ ...initial, next })}
-            />
-          </>
-        )
-      ) : page === 'privacy' ? (
+      {page === 'privacy' ? (
         <Privacy />
       ) : page === 'restore' ? (
         <>
@@ -214,7 +168,7 @@ export function Gate({
           <p>
             <HardDrive />{' '}
             {android
-              ? 'Records stay on this device. Encrypted Google Drive backups are optional.'
+              ? 'Records stay on this device. Google Drive backups are optional.'
               : 'Your records stay in this browser. No account or automatic cloud sync.'}
           </p>
           <p>

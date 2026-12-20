@@ -7,7 +7,7 @@ import { readBackup, check } from '../utils/storage';
 export default function DriveHistory({
   preview,
 }: {
-  preview: (data: ReturnType<typeof readBackup>, verified?: string) => void;
+  preview: (data: ReturnType<typeof readBackup>) => void;
 }) {
   const [files, list] = useState<DriveFile[]>();
   const [canLeave, allowLeave] = useState(false);
@@ -15,6 +15,9 @@ export default function DriveHistory({
   const [selected, select] = useState<string>();
   const [useCode, toggleCode] = useState(false);
   const [password, edit] = useState('');
+  const [encrypted, protect] = useState<string>();
+  const [loading, wait] = useState(false);
+  const [error, report] = useState('');
   const [limit, more] = useState(8);
   return (
     <div className="stack history">
@@ -68,10 +71,27 @@ export default function DriveHistory({
                   className="history-row"
                   type="button"
                   aria-expanded={selected === file.id}
-                  onClick={() => {
+                  disabled={loading}
+                  onClick={async () => {
                     toggleCode(false);
-                    select(selected === file.id ? undefined : file.id);
                     edit('');
+                    protect(undefined);
+                    report('');
+                    if (selected === file.id && !error) return select(undefined);
+                    select(file.id);
+                    wait(true);
+                    try {
+                      const { contents } = await drive.download({ id: file.id });
+                      const data = JSON.parse(contents);
+                      if (data?.app === 'spendwise-encrypted') protect(contents);
+                      else preview(readBackup(data));
+                    } catch {
+                      report(
+                        'Could not open this backup. Check your connection or try another copy.',
+                      );
+                    } finally {
+                      wait(false);
+                    }
                   }}
                 >
                   <span>
@@ -82,9 +102,16 @@ export default function DriveHistory({
                     })}
                     <small>{new Date(file.date).toLocaleTimeString()}</small>
                   </span>
-                  {selected === file.id ? 'Close' : 'View backup'}
+                  {selected !== file.id
+                    ? 'View backup'
+                    : loading
+                      ? 'Opening...'
+                      : error
+                        ? 'Retry'
+                        : 'Close'}
                 </button>
-                {selected === file.id && (
+                {selected === file.id && error && <p role="alert">{error}</p>}
+                {selected === file.id && encrypted && (
                   <Task
                     label="View backup details"
                     retryHint="If you still can't open it, try another backup."
@@ -95,12 +122,8 @@ export default function DriveHistory({
                           ? 'Enter your recovery code.'
                           : 'Enter the password for this backup.',
                       );
-                      const { contents } = await drive.download({
-                        id: file.id,
-                      });
                       preview(
-                        readBackup(await decryptBackup(JSON.parse(contents), password, useCode)),
-                        useCode ? undefined : password,
+                        readBackup(await decryptBackup(JSON.parse(encrypted), password, useCode)),
                       );
                       edit('');
                     }}
