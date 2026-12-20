@@ -1,6 +1,24 @@
 import { prepareKey, encryptWithKey, encryptBackup } from '../src/utils/crypto';
 import { test, expect } from '@playwright/test';
 
+test('welcome subpages use a left-aligned Back icon and return to the welcome screen', async ({
+  page,
+}) => {
+  await mockAndroid(page);
+  await page.goto('/');
+  for (const name of ['Learn about privacy', 'Restore from backup']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    const back = page.getByRole('button', { name: 'Back', exact: true });
+    await expect(back.locator('svg')).toBeVisible();
+    await expect(back).toHaveText('');
+    const position = await back.boundingBox();
+    expect(position!.x).toBeLessThan(40);
+    expect(position!.width).toBeGreaterThanOrEqual(44);
+    await back.click();
+    await expect(page.locator('.welcome-brand')).toBeVisible();
+  }
+});
+
 test('Android stages readable backups, restores on web and stops on disconnect', async ({
   page: p,
   browser,
@@ -9,6 +27,7 @@ test('Android stages readable backups, restores on web and stops on disconnect',
   const button = (name: string) => p.getByRole('button', { name, exact: true });
   await p.goto('/');
   await expect(p.getByText(/Moving from another phone/)).toBeVisible();
+  await expect(p.locator('.gate > .welcome-brand:first-child')).toBeVisible();
   await button('Get started').click();
   const add = async (name: string) => {
     await p.locator('.fab').click();

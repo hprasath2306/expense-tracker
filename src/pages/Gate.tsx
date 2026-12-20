@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { ShieldCheck, WifiOff, KeyRound, HardDrive } from 'lucide-react';
+import { ChevronLeft, ShieldCheck, WifiOff, KeyRound, HardDrive } from 'lucide-react';
 import {
   commit,
   fresh,
@@ -59,21 +59,28 @@ export function Gate({
   return (
     <main className="gate panel stack">
       {page !== 'main' && (
-        <button className="link" onClick={() => history.back()}>
-          Back
-        </button>
+        <header className="page-header">
+          <button className="icon-btn" aria-label="Back" onClick={() => history.back()}>
+            <ChevronLeft aria-hidden="true" />
+          </button>
+          <h1>
+            {page === 'privacy'
+              ? 'Privacy'
+              : page === 'restore'
+                ? 'Restore backup'
+                : 'Reset SpendHush'}
+          </h1>
+        </header>
       )}
-      <div className="emblem">{entry ? <KeyRound /> : <ShieldCheck />}</div>
+      {page === 'main' && (entry || error) && (
+        <div className="emblem">{entry ? <KeyRound /> : <ShieldCheck />}</div>
+      )}
       {page === 'privacy' ? (
         <Privacy />
       ) : page === 'restore' ? (
-        <>
-          <h1>Restore backup</h1>
-          <Restore recovery={!!copy} restore={start} />
-        </>
+        <Restore recovery={!!copy} restore={start} />
       ) : page === 'reset' ? (
         <>
-          <h1>Reset SpendHush</h1>
           <p>
             There is no account recovery. You can replace this device’s records from a backup or
             erase them and start again.

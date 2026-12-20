@@ -486,7 +486,7 @@ select {
   margin: auto;
   padding: 28px;
 }
-.gate h1 {
+.gate > h1 {
   font-size: 30px;
   color: var(--primary-dark);
   letter-spacing: -1px;
@@ -689,11 +689,14 @@ select {
   background: #eef2ff;
   color: #3730a3;
 }
+.gate:has(> .page-header) {
+  justify-content: flex-start;
+}
 .gate {
   padding-block: max(24px, env(safe-area-inset-top)) max(24px, var(--safe-bottom));
 }
 
-.settings .page-header .icon-btn {
+.panel .page-header .icon-btn {
   width: 44px;
   height: 44px;
   color: var(--text);
@@ -701,7 +704,7 @@ select {
   border: 1px solid var(--border);
   flex-shrink: 0;
 }
-.settings .page-header h1 {
+.panel .page-header h1 {
   line-height: 1.25;
 }
 .settings section > h2,
